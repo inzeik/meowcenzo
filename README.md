@@ -2,10 +2,16 @@
 
 Meowcenzo is a high-performance, zero-latency offline audio player built for Android using **Jetpack Compose (Material 3)**, a high-performance **Rust Symphonia** audio decoding engine, and **Android AAudio** low-latency output.
 
-## 📱 Screenshots
+## 📱 App Screenshots
 
 <p align="center">
-  <img src="screenshots/library_screen.png" width="300" alt="Meowcenzo Library Screen">
+  <img src="screenshots/library_screen.png" width="200" alt="Library Screen" />
+  &nbsp;&nbsp;
+  <img src="screenshots/now_playing_screen.png" width="200" alt="Now Playing & Lyrics" />
+  &nbsp;&nbsp;
+  <img src="screenshots/playlist_screen.png" width="200" alt="Playlist Screen" />
+  &nbsp;&nbsp;
+  <img src="screenshots/settings_screen.png" width="200" alt="Settings & About" />
 </p>
 
 ## Features
