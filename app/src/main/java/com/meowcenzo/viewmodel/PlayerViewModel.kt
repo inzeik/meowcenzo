@@ -38,6 +38,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.loadMetaOverrides().toMutableMap()
     private var coverOverrides: MutableMap<String, String> =
         prefs.loadCoverOverrides().toMutableMap()
+    private var lyricsOverrides: MutableMap<String, String> =
+        prefs.loadLyricsOverrides().toMutableMap()
 
     var allTracks by mutableStateOf<List<Track>>(emptyList())
     var playlistTracks by mutableStateOf<List<Track>>(prefs.loadPlaylist())
@@ -51,8 +53,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     var currentIndex by mutableIntStateOf(-1)
     var currentTrack by mutableStateOf<Track?>(null)
-    var currentParsedLyrics by mutableStateOf<ParsedLyrics?>(null)
-    var isLyricsLoading by mutableStateOf(false)
     var isPlaying by mutableStateOf(false)
     var isActive by mutableStateOf(false)
     var positionMs by mutableLongStateOf(0L)
@@ -62,7 +62,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var shuffle by mutableStateOf(prefs.shuffle)
     var repeatMode by mutableIntStateOf(prefs.repeatMode)
     var nowPlayingExpanded by mutableStateOf(false)
-    var selectedTab by mutableIntStateOf(0) // 0 = SONGS, 1 = PLAYLIST, 2 = FAVS
+    var selectedTab by mutableIntStateOf(0)
 
     var likedPaths by mutableStateOf(prefs.likedPaths)
     var losslessOnly by mutableStateOf(prefs.losslessOnly)
@@ -70,7 +70,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var accentIndex by mutableIntStateOf(prefs.accentIndex)
 
     var sortMode by mutableIntStateOf(prefs.sortMode)
-    var viewMode by mutableIntStateOf(prefs.viewMode) // 0 = LIST, 1 = GRID
+    var viewMode by mutableIntStateOf(prefs.viewMode)
 
     var sleepTimerMinutes by mutableIntStateOf(prefs.sleepTimerMinutes)
     var sleepRemainingSec by mutableIntStateOf(0)
@@ -78,6 +78,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var isSleepTimerActive by mutableStateOf(false)
 
     var toastMessage by mutableStateOf<String?>(null)
+
+    var parsedLyrics by mutableStateOf<ParsedLyrics?>(null)
+    var showLyrics by mutableStateOf(false)
 
     val playlistCount: Int
         get() = playlistTracks.size
@@ -163,27 +166,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
         currentTrack?.let { ct ->
             currentTrack = applyOverrides(ct)
-            loadLyricsForCurrentTrack()
         }
         rebuildRecent()
-    }
-
-    fun loadLyricsForCurrentTrack() {
-        val track = currentTrack ?: run {
-            currentParsedLyrics = null
-            isLyricsLoading = false
-            return
-        }
-        isLyricsLoading = true
-        scope.launch {
-            val parsed = withContext(Dispatchers.IO) {
-                LyricsExtractor.extractLyrics(File(track.path))
-            }
-            if (currentTrack?.path == track.path) {
-                currentParsedLyrics = parsed
-                isLyricsLoading = false
-            }
-        }
     }
 
     fun scanLibrary() {
@@ -207,7 +191,76 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }.map { applyOverrides(it) }
     }
 
-    // Updates duration of a track everywhere once real duration is known
+    // ---------- Lyrics loading & saving ----------
+    private fun parseLyricsText(raw: String): ParsedLyrics {
+        val lrcLines = LyricsExtractor.parseLrc(raw)
+        return if (lrcLines.isNotEmpty() && lrcLines.any { it.timestampMs > 0L }) {
+            ParsedLyrics(rawText = raw, lines = lrcLines, isSynced = true)
+        } else {
+            ParsedLyrics(rawText = raw, lines = LyricsExtractor.parsePlain(raw), isSynced = false)
+        }
+    }
+
+    fun loadLyricsFor(path: String) {
+        scope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                val custom = lyricsOverrides[path]
+                if (!custom.isNullOrBlank()) {
+                    parseLyricsText(custom)
+                } else {
+                    LyricsExtractor.loadLyrics(path)
+                }
+            }
+            if (currentTrack?.path == path) {
+                parsedLyrics = parsed
+            }
+        }
+    }
+
+    fun setCustomLyrics(track: Track?, rawText: String) {
+        val path = track?.path ?: return
+        if (rawText.isBlank()) {
+            lyricsOverrides.remove(path)
+            prefs.saveLyricsOverrides(lyricsOverrides)
+            if (currentTrack?.path == path) parsedLyrics = null
+            showToast("LYRICS REMOVED")
+            return
+        }
+        lyricsOverrides[path] = rawText
+        prefs.saveLyricsOverrides(lyricsOverrides)
+        if (currentTrack?.path == path) {
+            parsedLyrics = parseLyricsText(rawText)
+        }
+        showToast("LYRICS LOADED")
+    }
+
+    fun importLyricsFromUri(track: Track?, uri: Uri) {
+        val path = track?.path ?: return
+        scope.launch {
+            val text = withContext(Dispatchers.IO) {
+                try {
+                    getApplication<Application>().contentResolver
+                        .openInputStream(uri)
+                        ?.bufferedReader(Charsets.UTF_8)
+                        ?.use { it.readText() }
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            if (text.isNullOrBlank()) {
+                showToast("CANNOT READ LYRICS FILE")
+            } else {
+                lyricsOverrides[path] = text
+                prefs.saveLyricsOverrides(lyricsOverrides)
+                if (currentTrack?.path == path) {
+                    parsedLyrics = parseLyricsText(text)
+                }
+                showToast("LYRICS LOADED")
+            }
+        }
+    }
+
+    // ---------- External URI playback ----------
     private fun syncTrackDuration(path: String, realDurationMs: Long) {
         if (realDurationMs <= 0L) return
 
@@ -265,18 +318,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     null,
                     null
                 )?.use { c ->
-                    if (c.moveToFirst()) {
-                        displayName = c.getString(0)
-                    }
+                    if (c.moveToFirst()) displayName = c.getString(0)
                 }
             } catch (_: Exception) {
             }
 
-            val extFromName = displayName
-                ?.substringAfterLast('.', "")
-                ?.lowercase()
-                ?.takeIf { it.isNotBlank() }
-
+            val extFromName = displayName?.substringAfterLast('.', "")?.lowercase()?.takeIf { it.isNotBlank() }
             val ext = extFromName ?: when {
                 mimeType?.contains("alac", true) == true -> "alac"
                 mimeType?.contains("m4a", true) == true -> "m4a"
@@ -294,9 +341,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
             val copied = try {
                 resolver.openInputStream(uri)?.use { input ->
-                    outFile.outputStream().use { output ->
-                        input.copyTo(output)
-                    }
+                    outFile.outputStream().use { output -> input.copyTo(output) }
                 }
                 outFile.exists() && outFile.length() > 0L
             } catch (_: Exception) {
@@ -310,9 +355,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
             val track = withContext(Dispatchers.IO) {
                 readTrackMetadata(outFile)
-            }.copy(
-                fileName = displayName ?: outFile.name
-            )
+            }.copy(fileName = displayName ?: outFile.name)
 
             val existing = allTracks.indexOfFirst { it.path == track.path }
             val updatedAll = if (existing >= 0) {
@@ -342,7 +385,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (ok) {
             currentIndex = index
             currentTrack = track
-            loadLyricsForCurrentTrack()
             isPlaying = true
             isActive = true
             positionMs = 0L
@@ -351,6 +393,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             prefs.lastPositionMs = 0L
             prefs.addRecent(track.path)
             rebuildRecent()
+            loadLyricsFor(track.path)
             startPlaybackService(track)
         } else {
             showToast("CANNOT PLAY ${track.fileName.uppercase()}")
@@ -456,6 +499,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         viewMode = (viewMode + 1) % 2
         prefs.viewMode = viewMode
         showToast("VIEW: $viewLabel")
+    }
+
+    fun toggleLyrics() {
+        showLyrics = !showLyrics
     }
 
     fun saveTrackMetadata(
@@ -630,9 +677,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     if (track != null) {
                         currentTrack = applyOverrides(track)
-                        loadLyricsForCurrentTrack()
                         prefs.addRecent(track.path)
                         rebuildRecent()
+                        loadLyricsFor(track.path)
                         updatePlaybackService(track)
                     }
                 }
@@ -648,7 +695,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 durationMs = resolvedDuration
 
-                // Sync real duration back to library/queue/recent/playlist
                 if (dur > 0L && currentTrack != null && currentTrack!!.durationMs != dur) {
                     syncTrackDuration(currentTrack!!.path, dur)
                 }

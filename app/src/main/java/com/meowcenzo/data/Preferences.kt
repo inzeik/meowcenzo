@@ -75,7 +75,6 @@ class Preferences(context: Context) {
         recentPaths = current.take(12)
     }
 
-    // ---------- Metadata & Cover Overrides ----------
     fun saveMetaOverrides(overrides: Map<String, TrackOverride>) {
         val root = JSONObject()
         for ((path, ov) in overrides) {
@@ -118,6 +117,31 @@ class Preferences(context: Context) {
 
     fun loadCoverOverrides(): Map<String, String> {
         val raw = prefs.getString("cover_overrides_json", null) ?: return emptyMap()
+        val map = mutableMapOf<String, String>()
+        try {
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                val v = root.optString(k)
+                if (v.isNotBlank()) map[k] = v
+            }
+        } catch (_: Exception) {
+        }
+        return map
+    }
+
+    // ---------- Lyrics overrides per track path ----------
+    fun saveLyricsOverrides(map: Map<String, String>) {
+        val root = JSONObject()
+        for ((path, text) in map) {
+            root.put(path, text)
+        }
+        prefs.edit().putString("lyrics_overrides_json", root.toString()).apply()
+    }
+
+    fun loadLyricsOverrides(): Map<String, String> {
+        val raw = prefs.getString("lyrics_overrides_json", null) ?: return emptyMap()
         val map = mutableMapOf<String, String>()
         try {
             val root = JSONObject(raw)

@@ -1,5 +1,8 @@
 package com.meowcenzo.ui.screens
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -15,8 +18,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -26,13 +27,11 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -80,7 +79,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meowcenzo.data.LyricLine
 import com.meowcenzo.data.ParsedLyrics
+import com.meowcenzo.data.Track
 import com.meowcenzo.ui.components.AlbumArt
 import com.meowcenzo.ui.components.EditMetadataDialog
 import com.meowcenzo.ui.components.PlayerControls
@@ -122,7 +123,18 @@ fun NowPlayingScreen(
     val scope = rememberCoroutineScope()
     var isSeeking by remember { mutableStateOf(false) }
     var showSeekRedDot by remember { mutableStateOf(false) }
-    var editingTrack by remember { mutableStateOf<com.meowcenzo.data.Track?>(null) }
+    var editingTrack by remember { mutableStateOf<Track?>(null) }
+    var showFullLyrics by remember { mutableStateOf(false) }
+
+    val parsedLyrics: ParsedLyrics? = viewModel.parsedLyrics
+
+    val lyricsPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null && track != null) {
+            viewModel.importLyricsFromUri(track, uri)
+        }
+    }
 
     val likeTint by animateColorAsState(
         targetValue = if (isLiked) Accent else Color(0xFFF1F1F1),
@@ -140,11 +152,11 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            // ---------- STATIC ALBUM COVER + CODEC BADGE + EQUALIZER ----------
+            // ---------- STATIC ALBUM COVER + SMALL SHARP CODEC BOX ----------
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(360.dp)
+                    .height(350.dp)
             ) {
                 AlbumArt(
                     path = track?.path,
@@ -158,11 +170,11 @@ fun NowPlayingScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(80.dp)
+                        .height(70.dp)
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xEE0C0C10))
+                                listOf(Color.Transparent, Color(0xCC0C0C10))
                             )
                         )
                 )
@@ -179,7 +191,7 @@ fun NowPlayingScreen(
                         modifier = Modifier
                             .align(Alignment.TopStart)
                             .statusBarsPadding()
-                            .padding(start = 12.dp, top = 12.dp)
+                            .padding(start = 10.dp, top = 10.dp)
                     )
                 }
 
@@ -187,24 +199,23 @@ fun NowPlayingScreen(
                     isPlaying = viewModel.isPlaying,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(14.dp)
+                        .padding(12.dp)
                 )
             }
 
-            // ---------- BOTTOM SHEET & CONTROLS ----------
+            // ---------- BOTTOM SHEET ----------
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(Color(0xFF0C0C10))
                     .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 16.dp)
+                    .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(bottom = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
                         text = "NOW_PLAYING // SYS_CORE",
@@ -212,7 +223,7 @@ fun NowPlayingScreen(
                         fontSize = 9.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.2.sp
+                        letterSpacing = 1.sp
                     )
                     Text(
                         text = if (viewModel.isPlaying) "STATE: RUNNING" else "STATE: IDLE",
@@ -256,9 +267,9 @@ fun NowPlayingScreen(
                     )
                 }
 
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
 
-                // ---------- ACTION BUTTON ROW ----------
+                // ---------- UNIFORM ACTION ROW ----------
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -382,9 +393,9 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(12.dp))
 
-                // ---------- SLEEK SEEK BAR & TIME ----------
+                // ---------- SHARP SLIDER + CENTER RED DOT TRIGGER ----------
                 SleekSeekBar(
                     positionMs = displayPosMs,
                     durationMs = duration,
@@ -407,7 +418,7 @@ fun NowPlayingScreen(
                     }
                 )
 
-                Spacer(Modifier.height(4.dp))
+                Spacer(Modifier.height(2.dp))
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -428,7 +439,7 @@ fun NowPlayingScreen(
                     )
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
 
                 PlayerControls(
                     isPlaying = viewModel.isPlaying,
@@ -442,9 +453,21 @@ fun NowPlayingScreen(
                     onCycleRepeat = { viewModel.cycleRepeat() }
                 )
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
 
-                // ---------- REAL-TIME TIME-SYNCED LYRICS SECTION ----------
+                // ---------- ALWAYS-VISIBLE LYRICS SECTION ----------
+                LyricsSection(
+                    parsed = parsedLyrics,
+                    positionMs = displayPosMs,
+                    onLoadLyrics = { lyricsPicker.launch("*/*") },
+                    onOpenFull = {
+                        if (parsedLyrics != null) showFullLyrics = true
+                    }
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                // ---------- SHARP SQUARE QUEUE / UP NEXT CARD ----------
                 Surface(
                     shape = RoundedCornerShape(0.dp),
                     color = SurfaceCard,
@@ -454,101 +477,41 @@ fun NowPlayingScreen(
                         .border(1.dp, Color(0xFF202028))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
-                        val parsed = viewModel.currentParsedLyrics
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "LYRICS // EMBEDDED_STREAM",
-                                color = Accent,
+                                text = "UP NEXT // QUEUE",
+                                color = TextPrimary,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
                                 letterSpacing = 1.sp
                             )
-                            val lyricsStateTag = when {
-                                viewModel.isLyricsLoading -> "[LOADING]"
-                                parsed?.isSynced == true -> "[SYNCED]"
-                                parsed != null -> "[EMBEDDED]"
-                                else -> "[INSTRUMENTAL]"
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .background(if (parsed != null) Accent.copy(alpha = 0.15f) else Color(0xFF1E1E26))
-                                    .border(1.dp, if (parsed != null) Accent else Color(0xFF2E2E38))
-                                    .padding(horizontal = 6.dp, vertical = 2.dp)
-                            ) {
-                                Text(
-                                    text = lyricsStateTag,
-                                    color = if (parsed != null) Accent else TextMuted,
-                                    fontSize = 8.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-
-                        Spacer(Modifier.height(10.dp))
-
-                        if (viewModel.isLyricsLoading) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(140.dp)
-                                    .background(Color(0xFF08080B))
-                                    .border(1.dp, Color(0xFF181822)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "SCANNING EMBEDDED LYRICS & SYNC STREAMS...",
-                                    color = TextMuted,
-                                    fontSize = 10.sp,
-                                    fontFamily = FontFamily.Monospace,
-                                    letterSpacing = 0.8.sp
-                                )
-                            }
-                        } else if (parsed != null) {
-                            InteractiveSyncedLyricsView(
-                                parsedLyrics = parsed,
-                                positionMs = displayPosMs,
-                                onSeekTo = { viewModel.seekTo(it) }
+                            Text(
+                                text = "${viewModel.playlistCount} SAVED",
+                                color = Accent,
+                                fontSize = 10.sp,
+                                fontFamily = FontFamily.Monospace,
+                                fontWeight = FontWeight.Bold
                             )
-                        } else {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(Color(0xFF08080B))
-                                    .border(1.dp, Color(0xFF181822))
-                                    .padding(16.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "NO EMBEDDED LYRICS DETECTED",
-                                        color = TextSecondary,
-                                        fontSize = 10.5.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        fontWeight = FontWeight.Bold,
-                                        letterSpacing = 1.sp,
-                                        textAlign = TextAlign.Center
-                                    )
-                                    Text(
-                                        text = "THIS TRACK HAS NO EMBEDDED USLT/SYNCED LYRICS TAGS.\nENJOY THE INSTRUMENTAL HI-FI SOUNDSCAPE.",
-                                        color = TextMuted,
-                                        fontSize = 9.sp,
-                                        fontFamily = FontFamily.Monospace,
-                                        letterSpacing = 0.5.sp,
-                                        textAlign = TextAlign.Center,
-                                        lineHeight = 14.sp
-                                    )
-                                }
-                            }
                         }
+                        Spacer(Modifier.height(8.dp))
+                        val nextTrack = viewModel.activeQueue.getOrNull(viewModel.currentIndex + 1)
+                        Text(
+                            text = if (nextTrack != null) {
+                                "${cleanUpper(nextTrack.title, "UNTITLED")}  ·  ${cleanUpper(nextTrack.artist, "UNKNOWN ARTIST")}"
+                            } else {
+                                "TAP PLAYLIST+ TO SAVE THIS TRACK TO YOUR LIST"
+                            },
+                            color = TextSecondary,
+                            fontSize = 11.sp,
+                            fontFamily = FontFamily.Monospace,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
                 }
 
@@ -579,11 +542,11 @@ fun NowPlayingScreen(
                     }
                 }
 
-                Spacer(Modifier.height(16.dp))
+                Spacer(Modifier.height(14.dp))
             }
         }
 
-        // ---------- RED DOT APPEARING ON NOW PLAYING SCREEN WHEN SEEKING ----------
+        // ---------- CENTER RED DOT WHEN SEEKING ----------
         AnimatedVisibility(
             visible = showSeekRedDot,
             enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.6f),
@@ -593,6 +556,22 @@ fun NowPlayingScreen(
             SeekLaserRedDot(
                 timeText = formatMs(displayPosMs),
                 isDragging = isSeeking
+            )
+        }
+
+        // ---------- FULL-SCREEN LYRICS OVERLAY ----------
+        AnimatedVisibility(
+            visible = showFullLyrics && parsedLyrics != null,
+            enter = fadeIn(tween(200)) + slideInVertically { it / 4 },
+            exit = fadeOut(tween(160)),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            FullLyricsOverlay(
+                parsed = parsedLyrics!!,
+                positionMs = displayPosMs,
+                displayTitle = displayTitle,
+                displayArtist = displayArtist,
+                onClose = { showFullLyrics = false }
             )
         }
     }
@@ -612,109 +591,211 @@ fun NowPlayingScreen(
 }
 
 @Composable
-private fun InteractiveSyncedLyricsView(
-    parsedLyrics: ParsedLyrics,
+private fun LyricsSection(
+    parsed: ParsedLyrics?,
     positionMs: Long,
-    onSeekTo: (Long) -> Unit
+    onLoadLyrics: () -> Unit,
+    onOpenFull: () -> Unit
 ) {
-    if (parsedLyrics.isSynced) {
-        val activeIndex = remember(positionMs, parsedLyrics) {
-            val idx = parsedLyrics.lines.indexOfLast { it.timestampMs >= 0L && it.timestampMs <= positionMs }
-            if (idx >= 0) idx else 0
+    Surface(
+        shape = RoundedCornerShape(0.dp),
+        color = Color(0xFF101016),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, Color(0xFF20202A))
+            .clickable(enabled = parsed != null) { onOpenFull() }
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = when {
+                        parsed == null -> "LYRICS // NONE FOUND"
+                        parsed.isSynced -> "LYRICS // SYNCED"
+                        else -> "LYRICS // PLAIN"
+                    },
+                    color = Accent,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+
+                if (parsed == null) {
+                    Surface(
+                        shape = RoundedCornerShape(0.dp),
+                        color = Accent,
+                        modifier = Modifier.clickable(onClick = onLoadLyrics)
+                    ) {
+                        Text(
+                            text = "LOAD .LRC / .TXT",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "${parsed.lines.size} LINES · TAP TO OPEN",
+                        color = TextMuted,
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+
+            if (parsed == null) {
+                Text(
+                    text = "NO EMBEDDED LYRICS OR .LRC SIDECAR FOR THIS TRACK.\nPLACE A .LRC FILE NEXT TO THE AUDIO OR TAP LOAD ABOVE.",
+                    color = TextMuted,
+                    fontSize = 9.sp,
+                    fontFamily = FontFamily.Monospace,
+                    lineHeight = 14.sp
+                )
+            } else if (parsed.isSynced) {
+                val lines = parsed.lines
+                val currentIdx = lines.indexOfLast { it.timestampMs >= 0 && it.timestampMs <= positionMs }
+
+                val current = lines.getOrNull(currentIdx) ?: lines.firstOrNull()
+                val next = lines.getOrNull((currentIdx + 1).coerceAtLeast(0))
+
+                if (current != null) {
+                    Text(
+                        text = current.text,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
+                        fontWeight = FontWeight.Bold,
+                        lineHeight = 17.sp
+                    )
+                }
+                if (next != null && next != current) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = next.text,
+                        color = TextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 15.sp
+                    )
+                }
+            } else {
+                parsed.lines.take(3).forEach { line ->
+                    Text(
+                        text = line.text,
+                        color = TextSecondary,
+                        fontSize = 10.sp,
+                        fontFamily = FontFamily.Monospace,
+                        lineHeight = 15.sp
+                    )
+                }
+                if (parsed.lines.size > 3) {
+                    Spacer(Modifier.height(3.dp))
+                    Text(
+                        text = "+${parsed.lines.size - 3} MORE LINES",
+                        color = TextMuted,
+                        fontSize = 9.sp,
+                        fontFamily = FontFamily.Monospace
+                    )
+                }
+            }
         }
+    }
+}
 
-        val listState = rememberLazyListState()
+@Composable
+private fun FullLyricsOverlay(
+    parsed: ParsedLyrics,
+    positionMs: Long,
+    displayTitle: String,
+    displayArtist: String,
+    onClose: () -> Unit
+) {
+    val listState = rememberLazyListState()
+    val lines = parsed.lines
+    val currentIdx = if (parsed.isSynced) {
+        lines.indexOfLast { it.timestampMs >= 0 && it.timestampMs <= positionMs }
+    } else -1
 
-        LaunchedEffect(activeIndex) {
-            if (activeIndex in parsedLyrics.lines.indices) {
-                listState.animateScrollToItem(
-                    index = (activeIndex - 1).coerceAtLeast(0)
+    LaunchedEffect(currentIdx) {
+        if (currentIdx >= 0) {
+            listState.animateScrollToItem(index = (currentIdx - 2).coerceAtLeast(0))
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0xFF08080A))
+            .statusBarsPadding()
+            .navigationBarsPadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "LYRICS // ${if (parsed.isSynced) "SYNCED" else "PLAIN"}",
+                    color = Accent,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    text = "$displayTitle · $displayArtist",
+                    color = TextSecondary,
+                    fontSize = 10.sp,
+                    fontFamily = FontFamily.Monospace,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
+            Text(
+                text = "CLOSE",
+                color = Color.White,
+                fontSize = 10.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier
+                    .border(1.dp, Color(0xFF2A2A36))
+                    .clickable(onClick = onClose)
+                    .padding(horizontal = 10.dp, vertical = 6.dp)
+            )
         }
 
         LazyColumn(
             state = listState,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(260.dp)
-                .background(Color(0xFF08080B))
-                .border(1.dp, Color(0xFF181822)),
-            contentPadding = PaddingValues(vertical = 12.dp, horizontal = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxSize()
+                .padding(horizontal = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            itemsIndexed(parsedLyrics.lines) { index, line ->
-                val isActive = (index == activeIndex)
-                val lineBg by animateColorAsState(
-                    targetValue = if (isActive) Accent.copy(alpha = 0.15f) else Color.Transparent,
-                    animationSpec = tween(200),
-                    label = "lyricsLineBg"
-                )
-                val textColor by animateColorAsState(
-                    targetValue = if (isActive) Accent else Color(0xD9FFFFFF),
-                    animationSpec = tween(200),
-                    label = "lyricsTextColor"
-                )
-
-                Row(
+            itemsIndexed(lines) { idx, line ->
+                val active = parsed.isSynced && idx == currentIdx
+                Text(
+                    text = line.text,
+                    color = if (active) Color.White else TextSecondary,
+                    fontSize = if (active) 16.sp else 13.sp,
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
+                    lineHeight = if (active) 22.sp else 19.sp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(lineBg)
-                        .border(
-                            1.dp,
-                            if (isActive) Accent.copy(alpha = 0.4f) else Color.Transparent
-                        )
-                        .clickable {
-                            if (line.timestampMs >= 0L) {
-                                onSeekTo(line.timestampMs)
-                            }
-                        }
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Text(
-                        text = line.text,
-                        color = textColor,
-                        fontSize = if (isActive) 14.5.sp else 12.5.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal,
-                        letterSpacing = 0.4.sp,
-                        lineHeight = 20.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-
-                    if (line.timestampMs >= 0L) {
-                        Spacer(Modifier.width(8.dp))
-                        Text(
-                            text = formatMs(line.timestampMs),
-                            color = if (isActive) Accent else TextMuted,
-                            fontSize = 9.sp,
-                            fontFamily = FontFamily.Monospace,
-                            fontWeight = if (isActive) FontWeight.Bold else FontWeight.Normal
-                        )
-                    }
-                }
+                        .padding(vertical = 4.dp)
+                )
             }
-        }
-    } else {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 140.dp, max = 260.dp)
-                .background(Color(0xFF08080B))
-                .border(1.dp, Color(0xFF181822))
-                .padding(14.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Text(
-                text = parsedLyrics.rawText,
-                color = TextPrimary,
-                fontSize = 12.5.sp,
-                fontFamily = FontFamily.Monospace,
-                lineHeight = 22.sp,
-                letterSpacing = 0.4.sp
-            )
         }
     }
 }
