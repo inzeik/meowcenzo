@@ -146,6 +146,17 @@ fun SettingsScreen(
                     fontFamily = FontFamily.Monospace,
                     lineHeight = 15.sp
                 )
+                Spacer(Modifier.height(10.dp))
+                DetailLine("DEVELOPER", "INZEIK")
+                DetailLine("REPOSITORY", "GITHUB.COM/INZEIK/MEOWCENZO")
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "© 2025 INZEIK. ALL RIGHTS RESERVED.",
+                    color = TextMuted,
+                    fontSize = 8.5.sp,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 0.6.sp
+                )
             }
 
             // Audio Engine Specs
