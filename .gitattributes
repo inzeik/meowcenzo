@@ -1,0 +1,3 @@
+rust-core/**/*.rs linguist-language=Rust
+rust-core/Cargo.toml linguist-language=Rust
+rust-core/Cargo.lock linguist-language=Rust
