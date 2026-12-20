@@ -1,0 +1,37 @@
+[package]
+name = "music_core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "music_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+jni = "0.21"
+log = "0.4"
+android_logger = "0.14"
+ndk = "0.9"
+ndk-context = "0.1"
+rtrb = "0.3"
+parking_lot = "0.12"
+once_cell = "1"
+
+symphonia = { version = "0.5", default-features = false, features = [
+    "isomp4",
+    "aac",
+    "alac",
+    "flac",
+    "mp3",
+    "mpa",
+    "pcm",
+    "wav",
+    "vorbis",
+    "ogg",
+] }
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+strip = true

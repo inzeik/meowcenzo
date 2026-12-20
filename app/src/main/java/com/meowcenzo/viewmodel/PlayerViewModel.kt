@@ -1,0 +1,706 @@
+package com.meowcenzo.viewmodel
+
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.provider.OpenableColumns
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.AndroidViewModel
+import com.meowcenzo.NativePlayer
+import com.meowcenzo.PlaybackService
+import com.meowcenzo.data.LyricsExtractor
+import com.meowcenzo.data.ParsedLyrics
+import com.meowcenzo.data.Preferences
+import com.meowcenzo.data.Track
+import com.meowcenzo.data.TrackOverride
+import com.meowcenzo.data.readTrackMetadata
+import com.meowcenzo.data.scanAudioFiles
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+class PlayerViewModel(application: Application) : AndroidViewModel(application) {
+
+    private val prefs = Preferences(application)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+
+    private var metaOverrides: MutableMap<String, TrackOverride> =
+        prefs.loadMetaOverrides().toMutableMap()
+    private var coverOverrides: MutableMap<String, String> =
+        prefs.loadCoverOverrides().toMutableMap()
+
+    var allTracks by mutableStateOf<List<Track>>(emptyList())
+    var playlistTracks by mutableStateOf<List<Track>>(prefs.loadPlaylist())
+    var recentTracks by mutableStateOf<List<Track>>(emptyList())
+    var activeQueue by mutableStateOf<List<Track>>(emptyList())
+
+    var searchQuery by mutableStateOf("")
+    var showSearch by mutableStateOf(false)
+    var showSettings by mutableStateOf(false)
+    var isScanning by mutableStateOf(false)
+
+    var currentIndex by mutableIntStateOf(-1)
+    var currentTrack by mutableStateOf<Track?>(null)
+    var currentParsedLyrics by mutableStateOf<ParsedLyrics?>(null)
+    var isLyricsLoading by mutableStateOf(false)
+    var isPlaying by mutableStateOf(false)
+    var isActive by mutableStateOf(false)
+    var positionMs by mutableLongStateOf(0L)
+    var durationMs by mutableLongStateOf(0L)
+    var seekDragMs by mutableStateOf<Float?>(null)
+
+    var shuffle by mutableStateOf(prefs.shuffle)
+    var repeatMode by mutableIntStateOf(prefs.repeatMode)
+    var nowPlayingExpanded by mutableStateOf(false)
+    var selectedTab by mutableIntStateOf(0) // 0 = SONGS, 1 = PLAYLIST, 2 = FAVS
+
+    var likedPaths by mutableStateOf(prefs.likedPaths)
+    var losslessOnly by mutableStateOf(prefs.losslessOnly)
+    var playbackSpeed by mutableStateOf(prefs.playbackSpeed)
+    var accentIndex by mutableIntStateOf(prefs.accentIndex)
+
+    var sortMode by mutableIntStateOf(prefs.sortMode)
+    var viewMode by mutableIntStateOf(prefs.viewMode) // 0 = LIST, 1 = GRID
+
+    var sleepTimerMinutes by mutableIntStateOf(prefs.sleepTimerMinutes)
+    var sleepRemainingSec by mutableIntStateOf(0)
+    var sleepEndTimeMs by mutableLongStateOf(0L)
+    var isSleepTimerActive by mutableStateOf(false)
+
+    var toastMessage by mutableStateOf<String?>(null)
+
+    val playlistCount: Int
+        get() = playlistTracks.size
+
+    val favoriteTracks: List<Track>
+        get() = allTracks.filter { likedPaths.contains(it.path) }
+
+    val totalDurationMs: Long
+        get() = allTracks.sumOf { it.durationMs }
+
+    val sortLabel: String
+        get() = when (sortMode) {
+            0 -> "TITLE A-Z"
+            1 -> "TITLE Z-A"
+            2 -> "ARTIST A-Z"
+            3 -> "DURATION"
+            4 -> "FORMAT"
+            else -> "DEFAULT"
+        }
+
+    val viewLabel: String
+        get() = if (viewMode == 1) "GRID" else "LIST"
+
+    val filteredTracks: List<Track>
+        get() {
+            var list = allTracks
+            if (losslessOnly) {
+                list = list.filter { isLossless(it.fileName) }
+            }
+            if (searchQuery.isNotBlank()) {
+                val q = searchQuery.trim().lowercase()
+                list = list.filter {
+                    it.title.lowercase().contains(q) ||
+                            it.artist.lowercase().contains(q) ||
+                            it.album.lowercase().contains(q) ||
+                            it.fileName.lowercase().contains(q)
+                }
+            }
+            return when (sortMode) {
+                0 -> list.sortedBy { it.title.lowercase() }
+                1 -> list.sortedByDescending { it.title.lowercase() }
+                2 -> list.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
+                3 -> list.sortedBy { it.durationMs }
+                4 -> list.sortedBy { it.codecInfo.lowercase() }
+                else -> list
+            }
+        }
+
+    private fun isLossless(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext == "flac" || ext == "wav" || ext == "alac" || ext == "aiff"
+    }
+
+    init {
+        NativePlayer.setShuffle(shuffle)
+        NativePlayer.setRepeatMode(repeatMode)
+        rebuildRecent()
+        scanLibrary()
+        startPolling()
+    }
+
+    private fun applyOverrides(track: Track): Track {
+        val ov = metaOverrides[track.path]
+        val cover = coverOverrides[track.path]
+        return track.copy(
+            title = ov?.title ?: track.title,
+            artist = ov?.artist ?: track.artist,
+            album = ov?.album ?: track.album,
+            customCoverPath = cover ?: track.customCoverPath
+        )
+    }
+
+    private fun refreshListsWithOverrides() {
+        val updatedAll = allTracks.map { applyOverrides(it) }
+        allTracks = updatedAll
+
+        val updatedPlaylist = playlistTracks.map { applyOverrides(it) }
+        playlistTracks = updatedPlaylist
+        prefs.savePlaylist(updatedPlaylist)
+
+        val updatedQueue = activeQueue.map { applyOverrides(it) }
+        activeQueue = updatedQueue
+
+        currentTrack?.let { ct ->
+            currentTrack = applyOverrides(ct)
+            loadLyricsForCurrentTrack()
+        }
+        rebuildRecent()
+    }
+
+    fun loadLyricsForCurrentTrack() {
+        val track = currentTrack ?: run {
+            currentParsedLyrics = null
+            isLyricsLoading = false
+            return
+        }
+        isLyricsLoading = true
+        scope.launch {
+            val parsed = withContext(Dispatchers.IO) {
+                LyricsExtractor.extractLyrics(File(track.path))
+            }
+            if (currentTrack?.path == track.path) {
+                currentParsedLyrics = parsed
+                isLyricsLoading = false
+            }
+        }
+    }
+
+    fun scanLibrary() {
+        if (isScanning) return
+        isScanning = true
+        scope.launch {
+            val tracks = withContext(Dispatchers.IO) {
+                scanAudioFiles(getApplication())
+            }.map { applyOverrides(it) }
+            allTracks = tracks
+            rebuildRecent()
+            isScanning = false
+        }
+    }
+
+    private fun rebuildRecent() {
+        val byPath = allTracks.associateBy { it.path }
+        val fallback = playlistTracks.associateBy { it.path }
+        recentTracks = prefs.recentPaths.mapNotNull { path ->
+            byPath[path] ?: fallback[path]
+        }.map { applyOverrides(it) }
+    }
+
+    // Updates duration of a track everywhere once real duration is known
+    private fun syncTrackDuration(path: String, realDurationMs: Long) {
+        if (realDurationMs <= 0L) return
+
+        var changed = false
+        val newAll = allTracks.map { t ->
+            if (t.path == path && t.durationMs != realDurationMs) {
+                changed = true
+                t.copy(durationMs = realDurationMs)
+            } else t
+        }
+        if (changed) allTracks = newAll
+
+        val newQueue = activeQueue.map { t ->
+            if (t.path == path && t.durationMs != realDurationMs) {
+                t.copy(durationMs = realDurationMs)
+            } else t
+        }
+        if (newQueue != activeQueue) activeQueue = newQueue
+
+        val newRecent = recentTracks.map { t ->
+            if (t.path == path && t.durationMs != realDurationMs) {
+                t.copy(durationMs = realDurationMs)
+            } else t
+        }
+        if (newRecent != recentTracks) recentTracks = newRecent
+
+        val newPlaylist = playlistTracks.map { t ->
+            if (t.path == path && t.durationMs != realDurationMs) {
+                t.copy(durationMs = realDurationMs)
+            } else t
+        }
+        if (newPlaylist != playlistTracks) {
+            playlistTracks = newPlaylist
+            prefs.savePlaylist(newPlaylist)
+        }
+
+        currentTrack?.let { ct ->
+            if (ct.path == path && ct.durationMs != realDurationMs) {
+                currentTrack = ct.copy(durationMs = realDurationMs)
+            }
+        }
+    }
+
+    fun playExternalUri(uri: Uri, mimeType: String? = null) {
+        scope.launch {
+            val app = getApplication<Application>()
+            val resolver = app.contentResolver
+
+            var displayName: String? = null
+            try {
+                resolver.query(
+                    uri,
+                    arrayOf(OpenableColumns.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { c ->
+                    if (c.moveToFirst()) {
+                        displayName = c.getString(0)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+
+            val extFromName = displayName
+                ?.substringAfterLast('.', "")
+                ?.lowercase()
+                ?.takeIf { it.isNotBlank() }
+
+            val ext = extFromName ?: when {
+                mimeType?.contains("alac", true) == true -> "alac"
+                mimeType?.contains("m4a", true) == true -> "m4a"
+                mimeType?.contains("mp4", true) == true -> "m4a"
+                mimeType?.contains("flac", true) == true -> "flac"
+                mimeType?.contains("mpeg", true) == true -> "mp3"
+                mimeType?.contains("wav", true) == true -> "wav"
+                mimeType?.contains("ogg", true) == true -> "ogg"
+                mimeType?.contains("opus", true) == true -> "opus"
+                else -> "audio"
+            }
+
+            val cacheDir = File(app.cacheDir, "external_audio").apply { mkdirs() }
+            val outFile = File(cacheDir, "ext_${System.currentTimeMillis()}.$ext")
+
+            val copied = try {
+                resolver.openInputStream(uri)?.use { input ->
+                    outFile.outputStream().use { output ->
+                        input.copyTo(output)
+                    }
+                }
+                outFile.exists() && outFile.length() > 0L
+            } catch (_: Exception) {
+                false
+            }
+
+            if (!copied) {
+                showToast("CANNOT READ EXTERNAL FILE")
+                return@launch
+            }
+
+            val track = withContext(Dispatchers.IO) {
+                readTrackMetadata(outFile)
+            }.copy(
+                fileName = displayName ?: outFile.name
+            )
+
+            val existing = allTracks.indexOfFirst { it.path == track.path }
+            val updatedAll = if (existing >= 0) {
+                allTracks.toMutableList().also { it[existing] = track }
+            } else {
+                allTracks + track
+            }
+            allTracks = updatedAll
+            rebuildRecent()
+
+            val idx = updatedAll.indexOfFirst { it.path == track.path }
+            if (idx >= 0) {
+                playTrackAt(idx, updatedAll)
+                openNowPlaying()
+                showToast("EXTERNAL FILE LOADED")
+            }
+        }
+    }
+
+    fun playTrackAt(index: Int, queue: List<Track>) {
+        if (queue.isEmpty() || index !in queue.indices) return
+        val track = queue[index]
+
+        activeQueue = queue
+        NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
+        val ok = NativePlayer.playIndex(index, 0L)
+        if (ok) {
+            currentIndex = index
+            currentTrack = track
+            loadLyricsForCurrentTrack()
+            isPlaying = true
+            isActive = true
+            positionMs = 0L
+            durationMs = track.durationMs
+            prefs.lastTrackPath = track.path
+            prefs.lastPositionMs = 0L
+            prefs.addRecent(track.path)
+            rebuildRecent()
+            startPlaybackService(track)
+        } else {
+            showToast("CANNOT PLAY ${track.fileName.uppercase()}")
+        }
+    }
+
+    fun togglePlayPause() {
+        if (isPlaying) {
+            NativePlayer.pause()
+            isPlaying = false
+        } else if (isActive) {
+            NativePlayer.resume()
+            isPlaying = true
+        } else if (activeQueue.isNotEmpty()) {
+            val idx = if (currentIndex in activeQueue.indices) currentIndex else 0
+            playTrackAt(idx, activeQueue)
+        } else if (filteredTracks.isNotEmpty()) {
+            playTrackAt(0, filteredTracks)
+        } else if (allTracks.isNotEmpty()) {
+            playTrackAt(0, allTracks)
+        }
+    }
+
+    fun next() {
+        if (activeQueue.isEmpty() && allTracks.isNotEmpty()) {
+            activeQueue = allTracks
+            NativePlayer.setPlaylist(allTracks.joinToString("\n") { it.path })
+        }
+        NativePlayer.next()
+    }
+
+    fun previous() {
+        if (activeQueue.isEmpty() && allTracks.isNotEmpty()) {
+            activeQueue = allTracks
+            NativePlayer.setPlaylist(allTracks.joinToString("\n") { it.path })
+        }
+        NativePlayer.previous()
+    }
+
+    fun seekTo(ms: Long) {
+        val target = ms.coerceAtLeast(0L)
+        positionMs = target
+        NativePlayer.seekTo(target)
+    }
+
+    fun stop() {
+        NativePlayer.stop()
+        isPlaying = false
+        isActive = false
+        positionMs = 0L
+        prefs.lastPositionMs = 0L
+    }
+
+    fun toggleShuffle() {
+        shuffle = !shuffle
+        NativePlayer.setShuffle(shuffle)
+        prefs.shuffle = shuffle
+        showToast("SHUFFLE: ${if (shuffle) "ON" else "OFF"}")
+    }
+
+    fun cycleRepeat() {
+        repeatMode = (repeatMode + 1) % 3
+        NativePlayer.setRepeatMode(repeatMode)
+        prefs.repeatMode = repeatMode
+        showToast("REPEAT: ${repeatLabel(repeatMode)}")
+    }
+
+    private fun repeatLabel(mode: Int): String = when (mode) {
+        1 -> "ALL"
+        2 -> "ONE"
+        else -> "OFF"
+    }
+
+    fun cyclePlaybackSpeed() {
+        val speeds = listOf(0.75f, 1.0f, 1.25f, 1.5f, 2.0f)
+        val current = playbackSpeed
+        val idx = speeds.indexOfFirst { kotlin.math.abs(it - current) < 0.01f }
+        val next = speeds[(idx + 1) % speeds.size]
+        playbackSpeed = next
+        prefs.playbackSpeed = next
+        showToast("SPEED: ${next}X")
+    }
+
+    fun selectAccentIndex(index: Int) {
+        accentIndex = index
+        prefs.accentIndex = index
+        showToast("THEME UPDATED")
+    }
+
+    fun toggleLosslessOnly() {
+        losslessOnly = !losslessOnly
+        prefs.losslessOnly = losslessOnly
+        showToast(if (losslessOnly) "LOSSLESS FILTER ON" else "ALL FORMATS")
+    }
+
+    fun cycleSortMode() {
+        sortMode = (sortMode + 1) % 6
+        prefs.sortMode = sortMode
+        showToast("SORT: $sortLabel")
+    }
+
+    fun cycleViewMode() {
+        viewMode = (viewMode + 1) % 2
+        prefs.viewMode = viewMode
+        showToast("VIEW: $viewLabel")
+    }
+
+    fun saveTrackMetadata(
+        track: Track,
+        newTitle: String,
+        newArtist: String,
+        newAlbum: String,
+        newCoverPath: String?
+    ) {
+        metaOverrides[track.path] = TrackOverride(
+            title = newTitle.ifBlank { track.title },
+            artist = newArtist.ifBlank { track.artist },
+            album = newAlbum.ifBlank { track.album }
+        )
+        if (newCoverPath != null) {
+            coverOverrides[track.path] = newCoverPath
+        } else {
+            coverOverrides.remove(track.path)
+        }
+        prefs.saveMetaOverrides(metaOverrides)
+        prefs.saveCoverOverrides(coverOverrides)
+        refreshListsWithOverrides()
+        showToast("METADATA SAVED")
+    }
+
+    fun resetTrackMetadata(track: Track) {
+        metaOverrides.remove(track.path)
+        coverOverrides.remove(track.path)
+        prefs.saveMetaOverrides(metaOverrides)
+        prefs.saveCoverOverrides(coverOverrides)
+
+        scope.launch {
+            val original = withContext(Dispatchers.IO) {
+                val f = File(track.path)
+                if (f.exists()) readTrackMetadata(f) else track
+            }
+            allTracks = allTracks.map { if (it.path == track.path) original else it }
+            playlistTracks = playlistTracks.map { if (it.path == track.path) original else it }
+            prefs.savePlaylist(playlistTracks)
+            if (currentTrack?.path == track.path) currentTrack = original
+            rebuildRecent()
+            showToast("METADATA RESET")
+        }
+    }
+
+    fun startSleepTimer(minutes: Int) {
+        if (minutes <= 0) {
+            cancelSleepTimer()
+            return
+        }
+        sleepTimerMinutes = minutes
+        prefs.sleepTimerMinutes = minutes
+        sleepEndTimeMs = System.currentTimeMillis() + minutes * 60_000L
+        sleepRemainingSec = minutes * 60
+        isSleepTimerActive = true
+        showToast("SLEEP TIMER: ${minutes}M")
+    }
+
+    fun cancelSleepTimer() {
+        sleepTimerMinutes = 0
+        prefs.sleepTimerMinutes = 0
+        sleepEndTimeMs = 0L
+        sleepRemainingSec = 0
+        isSleepTimerActive = false
+        showToast("SLEEP TIMER OFF")
+    }
+
+    fun openNowPlaying() {
+        nowPlayingExpanded = true
+    }
+
+    fun closeNowPlaying() {
+        nowPlayingExpanded = false
+    }
+
+    fun toggleLike(track: Track?) {
+        val path = track?.path ?: return
+        likedPaths = if (likedPaths.contains(path)) {
+            val updated = likedPaths - path
+            prefs.likedPaths = updated
+            showToast("REMOVED FROM FAVS")
+            updated
+        } else {
+            val updated = likedPaths + path
+            prefs.likedPaths = updated
+            showToast("ADDED TO FAVS")
+            updated
+        }
+    }
+
+    fun addToPlaylist(track: Track?) {
+        val t = track ?: return
+        if (playlistTracks.any { it.path == t.path }) {
+            showToast("ALREADY IN PLAYLIST")
+            return
+        }
+        val updated = playlistTracks + t
+        playlistTracks = updated
+        prefs.savePlaylist(updated)
+        showToast("ADDED TO PLAYLIST (${updated.size})")
+    }
+
+    fun removeFromPlaylist(track: Track?) {
+        val t = track ?: return
+        val updated = playlistTracks.filterNot { it.path == t.path }
+        playlistTracks = updated
+        prefs.savePlaylist(updated)
+        showToast("REMOVED FROM PLAYLIST")
+    }
+
+    fun clearPlaylist() {
+        playlistTracks = emptyList()
+        prefs.savePlaylist(emptyList())
+        showToast("PLAYLIST CLEARED")
+    }
+
+    fun clearRecent() {
+        prefs.recentPaths = emptyList()
+        recentTracks = emptyList()
+        showToast("RECENT LOG CLEARED")
+    }
+
+    fun dislikeTrack(track: Track?) {
+        val path = track?.path ?: return
+        likedPaths = likedPaths - path
+        prefs.likedPaths = likedPaths
+        removeFromPlaylist(track)
+    }
+
+    fun shareTrack(track: Track?) {
+        val t = track ?: return
+        val app = getApplication<Application>()
+        val share = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_SUBJECT, t.title.uppercase())
+            putExtra(
+                Intent.EXTRA_TEXT,
+                "PLAYING \"${t.title.uppercase()}\" // ${t.artist.uppercase()} ON MEOWCENZO"
+            )
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        app.startActivity(Intent.createChooser(share, "SHARE TRACK").apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+
+    fun showToast(msg: String) {
+        toastMessage = msg
+        scope.launch {
+            delay(2200)
+            if (toastMessage == msg) toastMessage = null
+        }
+    }
+
+    private fun startPolling() {
+        scope.launch {
+            while (true) {
+                val playing = NativePlayer.isPlaying()
+                val active = NativePlayer.isActive()
+                val idx = NativePlayer.getCurrentIndex()
+                val pos = NativePlayer.getPositionMs()
+                val dur = NativePlayer.getDurationMs()
+
+                isPlaying = playing
+                isActive = active
+
+                if (idx != currentIndex) {
+                    currentIndex = idx
+                    val track = activeQueue.getOrNull(idx)
+                        ?: NativePlayer.getCurrentPath()?.let { path ->
+                            activeQueue.find { it.path == path } ?: allTracks.find { it.path == path }
+                        }
+                    if (track != null) {
+                        currentTrack = applyOverrides(track)
+                        loadLyricsForCurrentTrack()
+                        prefs.addRecent(track.path)
+                        rebuildRecent()
+                        updatePlaybackService(track)
+                    }
+                }
+
+                if (seekDragMs == null) {
+                    positionMs = pos
+                }
+
+                val resolvedDuration = when {
+                    dur > 0L -> dur
+                    (currentTrack?.durationMs ?: 0L) > 0L -> currentTrack!!.durationMs
+                    else -> 0L
+                }
+                durationMs = resolvedDuration
+
+                // Sync real duration back to library/queue/recent/playlist
+                if (dur > 0L && currentTrack != null && currentTrack!!.durationMs != dur) {
+                    syncTrackDuration(currentTrack!!.path, dur)
+                }
+
+                if (isSleepTimerActive) {
+                    val remaining = ((sleepEndTimeMs - System.currentTimeMillis()) / 1000L).toInt()
+                    if (remaining <= 0) {
+                        stop()
+                        cancelSleepTimer()
+                        showToast("SLEEP TIMER ENDED")
+                    } else {
+                        sleepRemainingSec = remaining
+                    }
+                }
+
+                if (playing) {
+                    prefs.lastPositionMs = pos
+                }
+
+                delay(250)
+            }
+        }
+    }
+
+    private fun startPlaybackService(track: Track) {
+        val app = getApplication<Application>()
+        val intent = Intent(app, PlaybackService::class.java).apply {
+            action = PlaybackService.ACTION_START
+            putExtra(PlaybackService.EXTRA_TITLE, track.title.uppercase())
+            putExtra(PlaybackService.EXTRA_ARTIST, track.artist.uppercase())
+            putExtra(PlaybackService.EXTRA_DURATION, track.durationMs)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            app.startForegroundService(intent)
+        } else {
+            app.startService(intent)
+        }
+    }
+
+    private fun updatePlaybackService(track: Track) {
+        val app = getApplication<Application>()
+        val intent = Intent(app, PlaybackService::class.java).apply {
+            action = PlaybackService.ACTION_UPDATE
+            putExtra(PlaybackService.EXTRA_TITLE, track.title.uppercase())
+            putExtra(PlaybackService.EXTRA_ARTIST, track.artist.uppercase())
+            putExtra(PlaybackService.EXTRA_DURATION, track.durationMs)
+        }
+        app.startService(intent)
+    }
+
+    override fun onCleared() {
+        scope.cancel()
+        super.onCleared()
+    }
+}
