@@ -1,1 +1,21 @@
-/target
+*.iml
+.gradle/
+.kotlin/
+/local.properties
+/.idea/
+.DS_Store
+/build/
+/app/build/
+/captures/
+.externalNativeBuild/
+.cxx/
+local.properties
+
+# Release signing — NEVER commit
+keystore.properties
+*.jks
+*.keystore
+
+# Rust
+rust-core/target/
+**/*.rs.bk

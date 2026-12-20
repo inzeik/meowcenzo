@@ -24,13 +24,12 @@
             android:launchMode="singleTop"
             android:theme="@style/Theme.Meowcenzo">
 
-            <!-- Normal launcher entry -->
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Open audio files from File Manager / other apps -->
+            <!-- Open audio from File Manager / other apps -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -39,17 +38,27 @@
                 <data android:scheme="file" android:mimeType="audio/*" />
             </intent-filter>
 
-            <!-- Explicit M4A / ALAC / MP4 audio fallback -->
+            <!-- Explicit M4A / ALAC / AAC MIME fallbacks -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.OPENABLE" />
                 <data android:scheme="content" android:mimeType="audio/mp4" />
                 <data android:scheme="content" android:mimeType="audio/x-m4a" />
+                <data android:scheme="content" android:mimeType="audio/m4a" />
                 <data android:scheme="content" android:mimeType="audio/x-alac" />
                 <data android:scheme="content" android:mimeType="audio/alac" />
+                <data android:scheme="content" android:mimeType="audio/aac" />
+                <data android:scheme="content" android:mimeType="audio/flac" />
+                <data android:scheme="content" android:mimeType="audio/x-flac" />
+                <data android:scheme="content" android:mimeType="audio/mpeg" />
+                <data android:scheme="content" android:mimeType="audio/wav" />
+                <data android:scheme="content" android:mimeType="audio/x-wav" />
+                <data android:scheme="content" android:mimeType="audio/ogg" />
+                <data android:scheme="content" android:mimeType="audio/opus" />
                 <data android:scheme="file" android:mimeType="audio/mp4" />
                 <data android:scheme="file" android:mimeType="audio/x-m4a" />
+                <data android:scheme="file" android:mimeType="audio/m4a" />
                 <data android:scheme="file" android:mimeType="audio/x-alac" />
                 <data android:scheme="file" android:mimeType="audio/alac" />
             </intent-filter>
