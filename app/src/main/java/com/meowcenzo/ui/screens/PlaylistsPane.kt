@@ -22,7 +22,8 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
     var open by remember { mutableStateOf<String?>(null) }
     var creating by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
-    val paths = viewModel.playlists[open]
+    val openName = open
+    val paths = if (openName != null) viewModel.playlists[openName] else null
     BackHandler(enabled = paths != null && !viewModel.nowPlayingExpanded && !viewModel.showSettings) { open = null }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 140.dp)) {
@@ -32,7 +33,8 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
                 Line(Icons.Outlined.QueueMusic, name, "${viewModel.playlists[name]?.size ?: 0} songs") { open = name }
             }
         } else {
-            val name = open!!
+            // `open` can flip to null (Back/Delete) before this lazy block re-runs; use the captured value.
+            val name = openName.orEmpty()
             val byPath = viewModel.allTracks.associateBy { it.path }
             val songs: List<Track> = paths.mapNotNull { byPath[it] }
             item {
