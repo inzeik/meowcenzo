@@ -5,42 +5,25 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Concept 5 Ultra-Minimal Edition: Pristine Play Chevron + Crimson Audio Burst Rays -->
-
-    <!-- Central Minimal Play Chevron -->
+    <!-- Left Dash -->
     <path
+        android:fillColor="#00000000"
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M32,54 L40,54" />
+
+    <!-- Center Play/Next Chevron -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M45,38 L61,54 L45,70" />
+        android:pathData="M44,39 L56,54 L44,69" />
 
-    <!-- Top Vertical Ray (Crimson Accent) -->
-    <path
-        android:strokeColor="#FF2A4D"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round"
-        android:pathData="M54,25 L54,33" />
-
-    <!-- Bottom Vertical Ray (Crimson Accent) -->
-    <path
-        android:strokeColor="#FF2A4D"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round"
-        android:pathData="M54,83 L54,75" />
-
-    <!-- Right Horizontal Ray (Crimson Accent) -->
-    <path
-        android:strokeColor="#FF2A4D"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round"
-        android:pathData="M71,54 L79,54" />
-
-    <!-- Left Horizontal Ray (Crimson Accent) -->
-    <path
-        android:strokeColor="#FF2A4D"
-        android:strokeWidth="5.5"
-        android:strokeLineCap="round"
-        android:pathData="M29,54 L37,54" />
-
+    <!-- Right Sound Rays -->
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M62,43 L66,38" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M63,54 L74,54" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="6.5" android:strokeLineCap="round" android:pathData="M62,65 L66,70" />
 </vector>

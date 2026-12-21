@@ -77,87 +77,75 @@ fun SplashScreen(
             ) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
-                    val h = size.height
                     val cx = w / 2f
-                    val cy = h / 2f
+                    val cy = size.height / 2f
                     val s = w / 108f
 
-                    // Studio Dark Backlight Radial Gradient
+                    // Deep Obsidian Radial Backlight
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF24242C), Color(0xFF121217), bg),
+                            colors = listOf(Color(0xFF22222A), Color(0xFF121217), bg),
                             center = Offset(cx, cy),
                             radius = w * 0.58f
                         )
                     )
 
-                    // Warm Ambient Crimson Halo
-                    drawCircle(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0x55D5333B), Color(0x00D5333B)),
-                            center = Offset(cx, cy),
-                            radius = w * 0.45f
-                        ),
-                        radius = w * 0.45f,
-                        center = Offset(cx, cy)
+                    val p = waveProgress.value
+                    val cap = StrokeCap.Round
+                    val strokeW = 6.5f * s
+
+                    // 1. Left Dash
+                    drawLine(
+                        color = Color.White.copy(alpha = p),
+                        start = Offset(32f * s, 54f * s),
+                        end = Offset(40f * s, 54f * s),
+                        strokeWidth = strokeW,
+                        cap = cap
                     )
 
-                    val p = waveProgress.value
-
-                    // Central Play Chevron (Pristine White)
-                    val playPath = Path().apply {
-                        moveTo(45f * s, 38f * s)
-                        lineTo(61f * s, 54f * s)
-                        lineTo(45f * s, 70f * s)
+                    // 2. Center Play/Next Chevron
+                    val chevronPath = Path().apply {
+                        moveTo(44f * s, 39f * s)
+                        lineTo(56f * s, 54f * s)
+                        lineTo(44f * s, 69f * s)
                     }
 
                     drawPath(
-                        path = playPath,
+                        path = chevronPath,
                         color = Color.White.copy(alpha = p),
                         style = Stroke(
-                            width = 5.5f * s,
-                            cap = StrokeCap.Round,
+                            width = strokeW,
+                            cap = cap,
                             join = StrokeJoin.Round
                         )
                     )
 
-                    val rayWidth = 5.5f * s
-                    val rayCap = StrokeCap.Round
-
+                    // 3. Right Sound Rays
                     // Top Ray
                     drawLine(
-                        color = accent.copy(alpha = p),
-                        start = Offset(54f * s, 25f * s),
-                        end = Offset(54f * s, 25f * s + (8f * s * p)),
-                        strokeWidth = rayWidth,
-                        cap = rayCap
+                        color = Color.White.copy(alpha = p),
+                        start = Offset(62f * s, 43f * s),
+                        end = Offset(62f * s + (4f * s * p), 43f * s - (5f * s * p)),
+                        strokeWidth = strokeW,
+                        cap = cap
+                    )
+
+                    // Middle Ray
+                    drawLine(
+                        color = Color.White.copy(alpha = p),
+                        start = Offset(63f * s, 54f * s),
+                        end = Offset(63f * s + (11f * s * p), 54f * s),
+                        strokeWidth = strokeW,
+                        cap = cap
                     )
 
                     // Bottom Ray
                     drawLine(
-                        color = accent.copy(alpha = p),
-                        start = Offset(54f * s, 83f * s),
-                        end = Offset(54f * s, 83f * s - (8f * s * p)),
-                        strokeWidth = rayWidth,
-                        cap = rayCap
-                    )
-
-                    // Right Ray
-                    drawLine(
-                        color = accent.copy(alpha = p),
-                        start = Offset(71f * s, 54f * s),
-                        end = Offset(71f * s + (8f * s * p), 54f * s),
-                        strokeWidth = rayWidth,
-                        cap = rayCap
-                    )
-
-                    // Left Ray
-                    drawLine(
-                        color = accent.copy(alpha = p),
-                        start = Offset(29f * s, 54f * s),
-                        end = Offset(29f * s - (8f * s * p), 54f * s),
-                        strokeWidth = rayWidth,
-                        cap = rayCap
+                        color = Color.White.copy(alpha = p),
+                        start = Offset(62f * s, 65f * s),
+                        end = Offset(62f * s + (4f * s * p), 65f * s + (5f * s * p)),
+                        strokeWidth = strokeW,
+                        cap = cap
                     )
                 }
             }
