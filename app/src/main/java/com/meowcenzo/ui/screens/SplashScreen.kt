@@ -20,11 +20,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -37,9 +39,7 @@ fun SplashScreen(
     onFinished: () -> Unit
 ) {
     val bg = Color(0xFF171717)
-    val amber = Color(0xFFFFB340)
-    val coral = Color(0xFFFF453A)
-    val crimson = Color(0xFFD7002B)
+    val accent = Color(0xFFD5333B)
 
     val logoScale = remember { Animatable(0.78f) }
     val logoAlpha = remember { Animatable(0f) }
@@ -82,65 +82,83 @@ fun SplashScreen(
                     val cy = h / 2f
                     val s = w / 108f
 
+                    // Studio Dark Backlight Radial Gradient
                     drawRect(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF22222A), Color(0xFF111116), bg),
-                            center = Offset(cx, cy * 0.85f),
-                            radius = w * 0.68f
+                            colors = listOf(Color(0xFF24242C), Color(0xFF121217), bg),
+                            center = Offset(cx, cy),
+                            radius = w * 0.58f
                         )
                     )
 
-                    drawCircle(
-                        color = Color.Black.copy(alpha = 0.45f),
-                        radius = 27f * s,
-                        center = Offset(cx, cy + 1.8f * s)
-                    )
-
-                    drawCircle(
-                        brush = Brush.linearGradient(
-                            colors = listOf(Color(0xFF3A3A45), Color(0xFF1E1E24), Color(0xFF101014)),
-                            start = Offset(cx - 18f * s, cy - 26f * s),
-                            end = Offset(cx + 18f * s, cy + 28f * s)
-                        ),
-                        radius = 27f * s,
-                        center = Offset(cx, cy)
-                    )
-
+                    // Warm Ambient Crimson Halo
                     drawCircle(
                         brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF121218), Color(0xFF08080B)),
-                            center = Offset(cx, cy - 6f * s),
-                            radius = 24f * s
+                            colors = listOf(Color(0x55D5333B), Color(0x00D5333B)),
+                            center = Offset(cx, cy),
+                            radius = w * 0.45f
                         ),
-                        radius = 21.5f * s,
+                        radius = w * 0.45f,
                         center = Offset(cx, cy)
                     )
 
                     val p = waveProgress.value
-                    val bars = listOf(
-                        Triple(38.8f, 13f, 4.2f),
-                        Triple(46.3f, 22f, 4.2f),
-                        Triple(51.4f, 33f, 5.2f),
-                        Triple(57.7f, 22f, 4.2f),
-                        Triple(65.0f, 13f, 4.2f)
+
+                    // Central Play Chevron (Pristine White)
+                    val playPath = Path().apply {
+                        moveTo(45f * s, 38f * s)
+                        lineTo(61f * s, 54f * s)
+                        lineTo(45f * s, 70f * s)
+                    }
+
+                    drawPath(
+                        path = playPath,
+                        color = Color.White.copy(alpha = p),
+                        style = Stroke(
+                            width = 5.5f * s,
+                            cap = StrokeCap.Round,
+                            join = StrokeJoin.Round
+                        )
                     )
 
-                    bars.forEach { (bx, targetH, bw) ->
-                        val barH = targetH * s * p
-                        val left = cx + (bx - 54f) * s
-                        val top = cy - barH / 2f
+                    val rayWidth = 5.5f * s
+                    val rayCap = StrokeCap.Round
 
-                        drawRoundRect(
-                            brush = Brush.verticalGradient(
-                                colors = listOf(amber, coral, crimson),
-                                startY = top,
-                                endY = top + barH
-                            ),
-                            topLeft = Offset(left, top),
-                            size = Size(bw * s, barH),
-                            cornerRadius = CornerRadius.Zero
-                        )
-                    }
+                    // Top Ray
+                    drawLine(
+                        color = accent.copy(alpha = p),
+                        start = Offset(54f * s, 25f * s),
+                        end = Offset(54f * s, 25f * s + (8f * s * p)),
+                        strokeWidth = rayWidth,
+                        cap = rayCap
+                    )
+
+                    // Bottom Ray
+                    drawLine(
+                        color = accent.copy(alpha = p),
+                        start = Offset(54f * s, 83f * s),
+                        end = Offset(54f * s, 83f * s - (8f * s * p)),
+                        strokeWidth = rayWidth,
+                        cap = rayCap
+                    )
+
+                    // Right Ray
+                    drawLine(
+                        color = accent.copy(alpha = p),
+                        start = Offset(71f * s, 54f * s),
+                        end = Offset(71f * s + (8f * s * p), 54f * s),
+                        strokeWidth = rayWidth,
+                        cap = rayCap
+                    )
+
+                    // Left Ray
+                    drawLine(
+                        color = accent.copy(alpha = p),
+                        start = Offset(29f * s, 54f * s),
+                        end = Offset(29f * s - (8f * s * p), 54f * s),
+                        strokeWidth = rayWidth,
+                        cap = rayCap
+                    )
                 }
             }
 
@@ -160,7 +178,7 @@ fun SplashScreen(
 
             Text(
                 text = "HI-FI AUDIO CORE",
-                color = coral,
+                color = accent,
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Medium,
