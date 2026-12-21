@@ -12,27 +12,6 @@
 
 </div>
 
-## Screenshots
-
-<table align="center">
-  <tr>
-    <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="100%" /></a></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="100%" /></a></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="100%" /></a></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="100%" /></a></td>
-  </tr>
-</table>
-
 ---
 
 ## ✨ Core Features & Capabilities
@@ -64,6 +43,29 @@
 - **Aesthetics**: Warm vintage dark theme (`#100E0E` background, `#1A1616` card surfaces, and `#D5333B` Accent Crimson).
 - **Typography & Shapes**: Square Material 3 shape theme with custom Poppins typography.
 - **Layouts & Visualizers**: Seamless toggle between List and Grid views with locked **1:1 square aspect ratio** album art covers, reactive equalizer spectrum bars, and precision seekbar.
+
+---
+
+## Screenshots
+
+<table align="center">
+  <tr>
+    <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="100%" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="100%" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="100%" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="100%" /></a></td>
+  </tr>
+</table>
 
 ---
 
