@@ -14,36 +14,24 @@
 
 ## Screenshots
 
-<div align="center">
-<table>
+<table align="center">
   <tr>
-    <td align="center" valign="top">
-      <a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="220" /></a><br/><sub><b>Now Playing</b></sub>
-    </td>
-    <td align="center" valign="top">
-      <a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="220" /></a><br/><sub><b>Lyrics</b></sub>
-    </td>
-    <td align="center" valign="top">
-      <a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="220" /></a><br/><sub><b>Library</b></sub>
-    </td>
-    <td align="center" valign="top">
-      <a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="220" /></a><br/><sub><b>Playlists</b></sub>
-    </td>
-    <td align="center" valign="top">
-      <a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="220" /></a><br/><sub><b>Favorites</b></sub>
-    </td>
-    <td align="center" valign="top">
-      <a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="220" /></a><br/><sub><b>Playback</b></sub>
-    </td>
-    <td align="center" valign="top">
-      <a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="220" /></a><br/><sub><b>Appearance</b></sub>
-    </td>
-    <td align="center" valign="top">
-      <a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="220" /></a><br/><sub><b>Debug</b></sub>
-    </td>
+    <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="100%" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="100%" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="100%" /></a></td>
+  </tr>
+  <tr>
+    <td align="center"><a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="100%" /></a></td>
   </tr>
 </table>
-</div>
 
 ---
 
