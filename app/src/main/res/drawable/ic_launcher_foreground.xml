@@ -5,42 +5,42 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Concept 5 Variant: Merged Center Play Chevron + Orthogonal Burst Rays -->
+    <!-- Concept 5 Resized: Sleek Central Play Chevron + Balanced Burst Rays -->
 
     <!-- Central Merged Play Chevron -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="6.5"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M42,34 L62,54 L42,74" />
+        android:pathData="M45,38 L61,54 L45,70" />
 
     <!-- Top Vertical Burst Ray -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="6.5"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M54,24 L54,34" />
+        android:pathData="M54,26 L54,34" />
 
     <!-- Bottom Vertical Burst Ray -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="6.5"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M54,84 L54,74" />
+        android:pathData="M54,82 L54,74" />
 
     <!-- Right Horizontal Burst Ray -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="6.5"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M72,54 L82,54" />
+        android:pathData="M70,54 L78,54" />
 
     <!-- Left Horizontal Burst Ray -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="6.5"
+        android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M26,54 L34,54" />
+        android:pathData="M30,54 L38,54" />
 
 </vector>
