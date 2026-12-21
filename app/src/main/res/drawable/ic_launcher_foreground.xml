@@ -5,42 +5,42 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Concept 5 Resized: Sleek Central Play Chevron + Balanced Burst Rays -->
+    <!-- Concept 5 Studio Edition: Pristine White Play Chevron + Crimson Audio Burst Rays -->
 
-    <!-- Central Merged Play Chevron -->
+    <!-- Central Play Chevron (Pristine White) -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="5.5"
+        android:strokeWidth="6"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
         android:pathData="M45,38 L61,54 L45,70" />
 
-    <!-- Top Vertical Burst Ray -->
+    <!-- Top Vertical Ray (Crimson Accent) -->
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="#FF2A4D"
         android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M54,26 L54,34" />
+        android:pathData="M54,25 L54,33" />
 
-    <!-- Bottom Vertical Burst Ray -->
+    <!-- Bottom Vertical Ray (Crimson Accent) -->
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="#FF2A4D"
         android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M54,82 L54,74" />
+        android:pathData="M54,83 L54,75" />
 
-    <!-- Right Horizontal Burst Ray -->
+    <!-- Right Horizontal Ray (Crimson Accent) -->
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="#FF2A4D"
         android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M70,54 L78,54" />
+        android:pathData="M71,54 L79,54" />
 
-    <!-- Left Horizontal Burst Ray -->
+    <!-- Left Horizontal Ray (Crimson Accent) -->
     <path
-        android:strokeColor="#FFFFFF"
+        android:strokeColor="#FF2A4D"
         android:strokeWidth="5.5"
         android:strokeLineCap="round"
-        android:pathData="M30,54 L38,54" />
+        android:pathData="M29,54 L37,54" />
 
 </vector>
