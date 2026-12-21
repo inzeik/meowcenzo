@@ -11,3 +11,9 @@ data class Track(
     val codecInfo: String = "",
     val customCoverPath: String? = null
 )
+
+fun safeDurationMs(raw: Long): Long =
+    if (raw in 1L..86_400_000L) raw else 0L
+
+fun safePositionMs(raw: Long): Long =
+    if (raw in 0L..86_400_000L) raw else 0L

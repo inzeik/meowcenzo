@@ -1,22 +1,11 @@
 //! meowcenzo native audio core: Symphonia decoding -> AAudio output.
-//!
-//! Threading model (important for stability):
-//!
-//! * `TRANSPORT` serialises every operation that tears down / rebuilds playback
-//!   (play, next, previous, seek, stop, auto-advance). Two of them can never
-//!   interleave, so streams cannot leak and two decoders can never run at once.
-//! * Each playback session has ONE decode thread. That thread *owns* its AAudio
-//!   stream: it opens nothing, but it always closes it on exit (normal end,
-//!   error, or panic). Other threads only touch the stream via `STREAM`, a mutex
-//!   that is also held while the stream is closed, so there is no use-after-free.
-//! * While a track change is in flight `isActive()` stays true and `PLAYING`
-//!   keeps the user's intent. The Kotlin watchers therefore never see a bogus
-//!   "playback ended" state in the middle of a transition.
-//! * No panic can cross the JNI boundary (that would abort the whole app):
-//!   every entry point is wrapped in `catch_unwind`, as is the decode thread.
+//! Fixes: ALAC 96 kHz sample rate from magic cookie, real duration, position by
+//! output frames, native log buffer + getLastError for in-app diagnostics.
 
+use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::fs::File;
+use std::io::{Read, Seek, SeekFrom};
 use std::panic::{self, AssertUnwindSafe};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicI32, AtomicI64, AtomicU32, AtomicU64, Ordering};
@@ -40,14 +29,10 @@ use symphonia::default::{get_codecs, get_probe};
 
 // ---------- Raw AAudio FFI ----------
 #[repr(C)]
-struct AAudioStreamBuilder {
-    _private: [u8; 0],
-}
+struct AAudioStreamBuilder { _private: [u8; 0] }
 
 #[repr(C)]
-struct AAudioStream {
-    _private: [u8; 0],
-}
+struct AAudioStream { _private: [u8; 0] }
 
 #[link(name = "aaudio")]
 extern "C" {
@@ -81,36 +66,42 @@ const AAUDIO_FORMAT_PCM_FLOAT: i32 = 2;
 const AAUDIO_ERROR_WOULD_BLOCK: i32 = -884;
 const AAUDIO_ERROR_TIMEOUT: i32 = -885;
 
-/// Frames handed to AAudio per write call. Bounded so a huge FLAC block
-/// (e.g. 16384 frames @ 192 kHz) can never exceed a single write timeout.
 const WRITE_CHUNK_FRAMES: usize = 2048;
-const WRITE_TIMEOUT_NS: i64 = 100_000_000; // 100 ms per chunk
-/// If the stream accepts no data at all for this long, treat it as dead.
+const WRITE_TIMEOUT_NS: i64 = 100_000_000;
 const STALL_LIMIT_MS: u32 = 5000;
 const MAX_STREAM_REOPENS: u32 = 8;
+const MAX_PLAUSIBLE_MS: u64 = 86_400_000;
 
 // ---------- Global Player State ----------
-/// The user's intent: true = should be audible, false = paused/stopped.
 static PLAYING: AtomicBool = AtomicBool::new(false);
 static POSITION_MS: AtomicU64 = AtomicU64::new(0);
 static DURATION_MS: AtomicU64 = AtomicU64::new(0);
 static CURRENT_INDEX: AtomicI64 = AtomicI64::new(-1);
 static SHUFFLE: AtomicBool = AtomicBool::new(false);
-static REPEAT_MODE: AtomicI32 = AtomicI32::new(0); // 0=off, 1=all, 2=one
-/// Bumped on every teardown / new session. Threads compare against the value
-/// they were started with to know they have been superseded.
+static REPEAT_MODE: AtomicI32 = AtomicI32::new(0);
 static PLAYBACK_GEN: AtomicU64 = AtomicU64::new(0);
-/// True while a track change / seek is being performed.
 static TRANSITIONING: AtomicBool = AtomicBool::new(false);
-/// Consecutive tracks that failed to play; stops endless skip loops.
 static FAIL_STREAK: AtomicU32 = AtomicU32::new(0);
-/// Why the last playback attempt failed, shown to the user.
 static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 
-/// 10-band equaliser settings (gains in dB). The version tells the decode thread to rebuild.
+static NATIVE_LOG: Mutex<VecDeque<String>> = Mutex::new(VecDeque::new());
+
 static EQ: Mutex<(bool, [f32; 10])> = Mutex::new((false, [0.0; 10]));
 static EQ_VERSION: AtomicU64 = AtomicU64::new(1);
 const EQ_BANDS: [f32; 10] = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
+
+fn nlog(level: &str, msg: &str) {
+    match level {
+        "E" => log::error!("{}", msg),
+        "W" => log::warn!("{}", msg),
+        _ => log::info!("{}", msg),
+    }
+    let mut q = NATIVE_LOG.lock();
+    if q.len() >= 300 {
+        q.pop_front();
+    }
+    q.push_back(format!("[{}] {}", level, msg));
+}
 
 #[derive(Default)]
 struct Biquad {
@@ -118,7 +109,6 @@ struct Biquad {
     z: [[f32; 2]; 2],
 }
 
-/// Peaking filters plus a pre-gain that keeps boosts from clipping.
 #[derive(Default)]
 struct Equalizer {
     version: u64,
@@ -137,9 +127,7 @@ impl Equalizer {
             let mut boost = 0.0f32;
             if on {
                 for (freq, gain) in EQ_BANDS.iter().zip(gains.iter()) {
-                    if *freq >= rate * 0.45 {
-                        continue;
-                    }
+                    if *freq >= rate * 0.45 { continue; }
                     boost = boost.max(*gain);
                     let a = 10f32.powf(*gain / 40.0);
                     let w = 2.0 * std::f32::consts::PI * freq / rate;
@@ -158,9 +146,7 @@ impl Equalizer {
             }
             self.preamp = 10f32.powf(-boost / 20.0);
         }
-        if self.filters.is_empty() {
-            return;
-        }
+        if self.filters.is_empty() { return; }
         for (i, sample) in samples.iter_mut().enumerate() {
             let ch = i & 1;
             let mut x = *sample * self.preamp;
@@ -176,33 +162,15 @@ impl Equalizer {
 }
 
 static PLAYLIST: Mutex<Vec<String>> = Mutex::new(Vec::new());
-/// Serialises all teardown/rebuild operations. Never taken by the decode thread.
 static TRANSPORT: Mutex<()> = Mutex::new(());
-/// Raw `AAudioStream*` of the live session (0 = none). Held while the stream is
-/// used from outside the decode thread and while it is closed.
 static STREAM: Mutex<usize> = Mutex::new(0);
-/// Join handle of the live decode thread (Some = a session is loaded).
 static ACTIVE: Mutex<Option<JoinHandle<()>>> = Mutex::new(None);
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum EndReason {
-    /// Track finished normally.
-    Eof,
-    /// A newer operation replaced this session; nothing more to do.
-    Superseded,
-    /// Unrecoverable decode / IO problem (or a panic) in this track.
-    DecodeFailed,
-    /// Audio output is gone and could not be re-opened.
-    StreamLost,
-}
+enum EndReason { Eof, Superseded, DecodeFailed, StreamLost }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
-enum StartMode {
-    /// Start audible (user action).
-    Play,
-    /// Keep whatever play/pause state the user currently has (seek, auto-advance).
-    Inherit,
-}
+enum StartMode { Play, Inherit }
 
 struct DecodeCtx {
     format: Box<dyn FormatReader>,
@@ -216,38 +184,180 @@ struct DecodeCtx {
 }
 
 struct TransitionGuard;
-
 impl TransitionGuard {
-    fn new() -> Self {
-        TRANSITIONING.store(true, Ordering::SeqCst);
-        TransitionGuard
-    }
+    fn new() -> Self { TRANSITIONING.store(true, Ordering::SeqCst); TransitionGuard }
 }
-
 impl Drop for TransitionGuard {
-    fn drop(&mut self) {
-        TRANSITIONING.store(false, Ordering::SeqCst);
-    }
+    fn drop(&mut self) { TRANSITIONING.store(false, Ordering::SeqCst); }
 }
 
-fn is_stale(gen: u64) -> bool {
-    PLAYBACK_GEN.load(Ordering::SeqCst) != gen
-}
+fn is_stale(gen: u64) -> bool { PLAYBACK_GEN.load(Ordering::SeqCst) != gen }
 
-/// Runs `f`, converting any panic into `default` so it can never unwind into
-/// the JVM (which would abort the process).
 fn guarded<T>(default: T, f: impl FnOnce() -> T) -> T {
     match panic::catch_unwind(AssertUnwindSafe(f)) {
         Ok(v) => v,
         Err(_) => {
-            log::error!("panic caught at JNI boundary");
+            nlog("E", "panic caught at JNI boundary");
             default
         }
     }
 }
 
+// ---------- ALAC / MP4 header parsing ----------
+fn find_alac_cookie(b: &[u8]) -> Option<(u32, u32)> {
+    if b.len() < 36 { return None; }
+    for i in 4..b.len().saturating_sub(31) {
+        if &b[i..i + 4] == b"alac" {
+            let size = u32::from_be_bytes([b[i - 4], b[i - 3], b[i - 2], b[i - 1]]);
+            if size == 36 || size == 60 {
+                let bits = b[i + 13] as u32;
+                let rate = u32::from_be_bytes([b[i + 28], b[i + 29], b[i + 30], b[i + 31]]);
+                if (16..=32).contains(&bits) && (8000..=768_000).contains(&rate) {
+                    return Some((rate, bits));
+                }
+            }
+        }
+    }
+    None
+}
+
+fn find_mvhd_ms(b: &[u8]) -> u64 {
+    let mut i = 0usize;
+    while i + 8 <= b.len() {
+        let mut size = u32::from_be_bytes([b[i], b[i + 1], b[i + 2], b[i + 3]]) as usize;
+        let typ = &b[i + 4..i + 8];
+        let mut header = 8usize;
+        if size == 1 {
+            if i + 16 > b.len() { break; }
+            let mut sz = [0u8; 8];
+            sz.copy_from_slice(&b[i + 8..i + 16]);
+            let s64 = u64::from_be_bytes(sz);
+            if s64 > usize::MAX as u64 { break; }
+            size = s64 as usize;
+            header = 16;
+        } else if size == 0 {
+            size = b.len().saturating_sub(i);
+        }
+        if size < header || i.saturating_add(size) > b.len() { break; }
+
+        if typ == b"mvhd" {
+            let p = i + header;
+            if p + 20 <= i + size {
+                let version = b[p];
+                let mut off = p + 4;
+                if version == 1 {
+                    off += 16;
+                    if off + 12 <= i + size {
+                        let timescale = u32::from_be_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]]) as u64;
+                        let dur = u64::from_be_bytes([
+                            b[off + 4], b[off + 5], b[off + 6], b[off + 7],
+                            b[off + 8], b[off + 9], b[off + 10], b[off + 11],
+                        ]);
+                        if timescale > 0 && dur > 0 {
+                            let ms = dur.saturating_mul(1000) / timescale;
+                            if ms > 0 && ms <= MAX_PLAUSIBLE_MS { return ms; }
+                        }
+                    }
+                } else {
+                    off += 8;
+                    if off + 8 <= i + size {
+                        let timescale = u32::from_be_bytes([b[off], b[off + 1], b[off + 2], b[off + 3]]) as u64;
+                        let dur = u32::from_be_bytes([b[off + 4], b[off + 5], b[off + 6], b[off + 7]]) as u64;
+                        if timescale > 0 && dur > 0 {
+                            let ms = dur.saturating_mul(1000) / timescale;
+                            if ms > 0 && ms <= MAX_PLAUSIBLE_MS { return ms; }
+                        }
+                    }
+                }
+            }
+        }
+        i = i.saturating_add(size);
+    }
+    0
+}
+
+fn read_alac_rate_and_bits(path: &str) -> Option<(u32, u32)> {
+    let mut f = File::open(path).ok()?;
+    let len = f.metadata().ok()?.len();
+    let mut pos = 0u64;
+    let mut moov: Option<(u64, u64)> = None;
+    while pos + 8 <= len {
+        if f.seek(SeekFrom::Start(pos)).is_err() { break; }
+        let mut hdr = [0u8; 8];
+        if f.read_exact(&mut hdr).is_err() { break; }
+        let mut size = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) as u64;
+        let typ = [hdr[4], hdr[5], hdr[6], hdr[7]];
+        let mut header = 8u64;
+        if size == 1 {
+            let mut ext = [0u8; 8];
+            if f.read_exact(&mut ext).is_err() { break; }
+            size = u64::from_be_bytes(ext);
+            header = 16;
+        } else if size == 0 {
+            size = len.saturating_sub(pos);
+        }
+        if size < header { break; }
+        if &typ == b"moov" {
+            moov = Some((pos + header, size - header));
+            break;
+        }
+        pos = pos.saturating_add(size);
+    }
+    if let Some((start, size)) = moov {
+        if size > 0 && size <= 64 * 1024 * 1024 {
+            let mut buf = vec![0u8; size as usize];
+            if f.seek(SeekFrom::Start(start)).is_ok() && f.read_exact(&mut buf).is_ok() {
+                if let Some(res) = find_alac_cookie(&buf) {
+                    return Some(res);
+                }
+            }
+        }
+    }
+    let scan_len = len.min(16 * 1024 * 1024) as usize;
+    let mut buf = vec![0u8; scan_len];
+    if f.seek(SeekFrom::Start(0)).is_ok() && f.read_exact(&mut buf).is_ok() {
+        return find_alac_cookie(&buf);
+    }
+    None
+}
+
+fn mp4_duration_ms(path: &str) -> u64 {
+    let mut f = match File::open(path) { Ok(f) => f, Err(_) => return 0 };
+    let len = match f.metadata() { Ok(m) => m.len(), Err(_) => return 0 };
+    let mut pos = 0u64;
+    while pos + 8 <= len {
+        if f.seek(SeekFrom::Start(pos)).is_err() { break; }
+        let mut hdr = [0u8; 8];
+        if f.read_exact(&mut hdr).is_err() { break; }
+        let mut size = u32::from_be_bytes([hdr[0], hdr[1], hdr[2], hdr[3]]) as u64;
+        let typ = [hdr[4], hdr[5], hdr[6], hdr[7]];
+        let mut header = 8u64;
+        if size == 1 {
+            let mut ext = [0u8; 8];
+            if f.read_exact(&mut ext).is_err() { break; }
+            size = u64::from_be_bytes(ext);
+            header = 16;
+        } else if size == 0 {
+            size = len.saturating_sub(pos);
+        }
+        if size < header { break; }
+        if &typ == b"moov" {
+            let inner_len = size - header;
+            if inner_len > 64 * 1024 * 1024 { return 0; }
+            let mut buf = vec![0u8; inner_len as usize];
+            if f.read_exact(&mut buf).is_err() { return 0; }
+            return find_mvhd_ms(&buf);
+        }
+        pos = pos.saturating_add(size);
+    }
+    0
+}
+
 // ---------- Stream helpers ----------
 fn try_open_stream(sample_rate: i32, channels: i32) -> Result<*mut AAudioStream, String> {
+    if !(8000..=384_000).contains(&sample_rate) || channels < 1 {
+        return Err(format!("invalid stream params {}Hz {}ch", sample_rate, channels));
+    }
     unsafe {
         let mut builder: *mut AAudioStreamBuilder = std::ptr::null_mut();
         let res = AAudio_createStreamBuilder(&mut builder);
@@ -276,40 +386,33 @@ fn try_open_stream(sample_rate: i32, channels: i32) -> Result<*mut AAudioStream,
     }
 }
 
-/// Stops and closes a stream owned by the calling decode thread.
 fn release_stream(stream: *mut AAudioStream) {
-    if stream.is_null() {
-        return;
-    }
+    if stream.is_null() { return; }
     let mut g = STREAM.lock();
-    if *g == stream as usize {
-        *g = 0;
-    }
+    if *g == stream as usize { *g = 0; }
     unsafe {
         AAudioStream_requestStop(stream);
         AAudioStream_close(stream);
     }
 }
 
-/// Tries the file's own rate first, then rates devices commonly accept.
-/// Works for any PCM rate (44.1 kHz up to 384 kHz) and any bit depth, since
-/// decoded audio is always passed to the device as 32-bit float.
 fn open_output(file_rate: i32) -> Result<(*mut AAudioStream, i32), String> {
-    let mut rates = vec![file_rate];
-    for r in [48000, 44100, 96000, 192000, 384000] {
-        if !rates.contains(&r) {
-            rates.push(r);
-        }
+    let mut rates = Vec::new();
+    if (8000..=384_000).contains(&file_rate) {
+        rates.push(file_rate);
+    }
+    for r in [48_000, 44_100, 96_000, 192_000, 384_000] {
+        if !rates.contains(&r) { rates.push(r); }
     }
     let mut last = String::from("no output rate");
     for rate in rates {
         match try_open_stream(rate, 2) {
             Ok(s) => {
-                log::info!("AAudio opened {} Hz", rate);
+                nlog("I", &format!("AAudio opened {} Hz", rate));
                 return Ok((s, rate));
             }
             Err(e) => {
-                log::warn!("{e}");
+                nlog("W", &e);
                 last = e;
             }
         }
@@ -317,17 +420,11 @@ fn open_output(file_rate: i32) -> Result<(*mut AAudioStream, i32), String> {
     Err(last)
 }
 
-/// Replaces a dead stream with a fresh, paused one at the same sample rate.
 fn reopen_stream(stream: &mut *mut AAudioStream, rate: i32) -> Result<(), String> {
     let fresh = try_open_stream(rate, 2)?;
-    unsafe {
-        AAudioStream_requestPause(fresh);
-    }
+    unsafe { AAudioStream_requestPause(fresh); }
     let old = *stream;
-    {
-        let mut g = STREAM.lock();
-        *g = fresh as usize;
-    }
+    { *STREAM.lock() = fresh as usize; }
     *stream = fresh;
     if !old.is_null() {
         unsafe {
@@ -338,64 +435,48 @@ fn reopen_stream(stream: &mut *mut AAudioStream, rate: i32) -> Result<(), String
     Ok(())
 }
 
-/// Output device went away (headphones unplugged, BT switch...). Re-open the
-/// output and leave playback PAUSED so audio never jumps to the loudspeaker.
 fn recover_stream(
     stream: &mut *mut AAudioStream,
     rate: i32,
     running: &mut bool,
     attempts: &mut u32,
 ) -> bool {
-    if *attempts >= MAX_STREAM_REOPENS {
-        return false;
-    }
+    if *attempts >= MAX_STREAM_REOPENS { return false; }
     *attempts += 1;
     match reopen_stream(stream, rate) {
         Ok(()) => {
             PLAYING.store(false, Ordering::SeqCst);
             *running = false;
-            log::warn!("audio output lost; re-opened stream and paused");
+            nlog("W", "audio output lost; re-opened stream and paused");
             true
         }
         Err(e) => {
-            log::error!("could not re-open audio output: {e}");
+            nlog("E", &format!("could not re-open audio output: {e}"));
             false
         }
     }
 }
 
-/// Makes the real stream state match `PLAYING`. Returns the intended state.
 fn sync_stream_state(stream: *mut AAudioStream, running: &mut bool) -> bool {
     let want = PLAYING.load(Ordering::SeqCst);
     if want != *running {
         unsafe {
-            if want {
-                AAudioStream_requestStart(stream);
-            } else {
-                AAudioStream_requestPause(stream);
-            }
+            if want { AAudioStream_requestStart(stream); }
+            else { AAudioStream_requestPause(stream); }
         }
         *running = want;
     }
     want
 }
 
-/// Waits (bounded) until everything written has actually been played, so the
-/// tail of a track is never cut off.
 fn drain_stream(stream: *mut AAudioStream, gen: u64) {
-    if stream.is_null() {
-        return;
-    }
+    if stream.is_null() { return; }
     let deadline = Instant::now() + Duration::from_millis(2000);
     loop {
-        if is_stale(gen) || !PLAYING.load(Ordering::SeqCst) || Instant::now() >= deadline {
-            break;
-        }
+        if is_stale(gen) || !PLAYING.load(Ordering::SeqCst) || Instant::now() >= deadline { break; }
         let written = unsafe { AAudioStream_getFramesWritten(stream) };
         let read = unsafe { AAudioStream_getFramesRead(stream) };
-        if read >= written {
-            break;
-        }
+        if read >= written { break; }
         thread::sleep(Duration::from_millis(10));
     }
 }
@@ -407,52 +488,32 @@ fn random_index(len: usize, cur_idx: usize) -> usize {
         .map(|d| d.subsec_nanos() as usize)
         .unwrap_or(0);
     let mut r = t % len;
-    if len > 1 && r == cur_idx {
-        r = (r + 1) % len;
-    }
+    if len > 1 && r == cur_idx { r = (r + 1) % len; }
     r
 }
 
 fn compute_auto_next(ignore_repeat_one: bool) -> Option<usize> {
     let pl = PLAYLIST.lock();
     let len = pl.len();
-    if len == 0 {
-        return None;
-    }
+    if len == 0 { return None; }
     let cur = CURRENT_INDEX.load(Ordering::SeqCst);
     let cur_idx = if cur >= 0 { cur as usize } else { 0 };
     let mut repeat = REPEAT_MODE.load(Ordering::SeqCst);
-    if ignore_repeat_one && repeat == 2 {
-        repeat = 0;
-    }
+    if ignore_repeat_one && repeat == 2 { repeat = 0; }
     let shuffle = SHUFFLE.load(Ordering::SeqCst);
 
-    if repeat == 2 {
-        return Some(cur_idx);
-    }
-    if shuffle {
-        return Some(random_index(len, cur_idx));
-    }
-    if cur_idx + 1 < len {
-        Some(cur_idx + 1)
-    } else if repeat == 1 {
-        Some(0)
-    } else {
-        None
-    }
+    if repeat == 2 { return Some(cur_idx); }
+    if shuffle { return Some(random_index(len, cur_idx)); }
+    if cur_idx + 1 < len { Some(cur_idx + 1) }
+    else if repeat == 1 { Some(0) }
+    else { None }
 }
 
-// ---------- Transport (callers must hold TRANSPORT) ----------
-
-/// Stops the decode thread (if any) and releases its audio stream.
-/// Does not touch PLAYING or POSITION_MS.
+// ---------- Transport ----------
 fn teardown() {
     PLAYBACK_GEN.fetch_add(1, Ordering::SeqCst);
     let handle = ACTIVE.lock().take();
-    if let Some(h) = handle {
-        let _ = h.join();
-    }
-    // Safety net: the decode thread normally closes its own stream.
+    if let Some(h) = handle { let _ = h.join(); }
     let leftover = {
         let mut g = STREAM.lock();
         let v = *g;
@@ -482,6 +543,7 @@ fn start_internal(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
     let result = open_and_spawn(path, offset_ms, mode);
     if let Err(e) = &result {
         *LAST_ERROR.lock() = e.clone();
+        nlog("E", &format!("start_internal failed: {e}"));
     }
     if result.is_err() {
         PLAYING.store(false, Ordering::SeqCst);
@@ -489,7 +551,6 @@ fn start_internal(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
     result
 }
 
-/// Converts a packet timestamp to milliseconds, using the track's time base when known.
 fn ts_to_ms(ts: u64, time_base: Option<TimeBase>, rate: usize) -> u64 {
     match time_base {
         Some(tb) => {
@@ -500,8 +561,7 @@ fn ts_to_ms(ts: u64, time_base: Option<TimeBase>, rate: usize) -> u64 {
     }
 }
 
-/// Finds the real length by adding up packet durations. Only reads the file, so it is quick.
-fn scan_duration_ms(path: &str) -> u64 {
+fn scan_duration_ms(path: &str, fallback_rate: usize) -> u64 {
     let Ok(file) = File::open(path) else { return 0 };
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
@@ -514,20 +574,20 @@ fn scan_duration_ms(path: &str) -> u64 {
     let mut format = probed.format;
     let Some(track) = format.default_track() else { return 0 };
     let (track_id, time_base) = (track.id, track.codec_params.time_base);
-    let rate = track.codec_params.sample_rate.unwrap_or(44100) as usize;
+    let rate = track.codec_params.sample_rate
+        .filter(|r| (8000..=768_000).contains(r))
+        .map(|r| r as usize)
+        .unwrap_or(fallback_rate)
+        .max(1);
     let mut end_ts: u64 = 0;
     for _ in 0..50_000_000u32 {
         match format.next_packet() {
-            Ok(p) => {
-                if p.track_id() == track_id {
-                    end_ts = p.ts() + p.dur();
-                }
-            }
+            Ok(p) => if p.track_id() == track_id { end_ts = p.ts() + p.dur(); },
             Err(_) => break,
         }
     }
     let ms = ts_to_ms(end_ts, time_base, rate);
-    if ms <= 86_400_000 { ms } else { 0 }
+    if ms > 0 && ms <= MAX_PLAUSIBLE_MS { ms } else { 0 }
 }
 
 struct Source {
@@ -558,20 +618,46 @@ fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
     let track_id = track.id;
     let time_base = track.codec_params.time_base;
 
-    let file_rate = (track.codec_params.sample_rate.unwrap_or(44100) as usize).max(1);
+    let raw_rate = track.codec_params.sample_rate.unwrap_or(0) as u32;
+    let mut file_rate_u32 = raw_rate;
+
+    if !(8000..=768_000).contains(&file_rate_u32) {
+        if let Some((alac_rate, _bits)) = read_alac_rate_and_bits(path) {
+            nlog("I", &format!("ALAC cookie rate {} Hz", alac_rate));
+            file_rate_u32 = alac_rate;
+        } else if file_rate_u32 > 0 && file_rate_u32 <= 768 {
+            file_rate_u32 *= 1000;
+        } else {
+            file_rate_u32 = 44_100;
+            nlog("W", "sample rate unknown; defaulting to 44100 Hz");
+        }
+    }
+    let file_rate = (file_rate_u32 as usize).max(1);
     let total_frames = track.codec_params.n_frames.unwrap_or(0);
 
-    // Only trust durations that are plausible for a music file (under 24 hours).
-    let duration_ms = match (total_frames * 1000).checked_div(file_rate as u64) {
-        Some(d) if total_frames > 0 && d > 0 && d <= 86_400_000 => d,
-        _ => 0,
-    };
-    let duration_ms = if duration_ms == 0 { scan_duration_ms(path) } else { duration_ms };
+    let mut duration_ms = 0u64;
+    if total_frames > 0 {
+        let d = total_frames.saturating_mul(1000) / file_rate as u64;
+        if d > 0 && d <= MAX_PLAUSIBLE_MS { duration_ms = d; }
+    }
+    if duration_ms == 0 {
+        let mp4d = mp4_duration_ms(path);
+        if mp4d > 0 && mp4d <= MAX_PLAUSIBLE_MS { duration_ms = mp4d; }
+    }
+    if duration_ms == 0 {
+        duration_ms = scan_duration_ms(path, file_rate);
+    }
+
+    nlog("I", &format!(
+        "open_source: {} raw_rate={} file_rate={} frames={} dur_ms={}",
+        Path::new(path).file_name().and_then(|s| s.to_str()).unwrap_or("?"),
+        raw_rate, file_rate, total_frames, duration_ms
+    ));
+
     let mut decoder = get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|e| format!("decoder: {e}"))?;
 
-    // Seeking past the end used to fail and silently restart the track from 0.
     let mut start_ms = offset_ms;
     if duration_ms > 0 && start_ms >= duration_ms {
         start_ms = duration_ms.saturating_sub(500);
@@ -581,15 +667,11 @@ fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
         let frac = (start_ms % 1000) as f64 / 1000.0;
         match format.seek(
             SeekMode::Accurate,
-            SeekTo::Time {
-                time: Time::new(secs, frac),
-                track_id: Some(track_id),
-            },
+            SeekTo::Time { time: Time::new(secs, frac), track_id: Some(track_id) },
         ) {
             Ok(_) => decoder.reset(),
             Err(e) => {
-                // Playing from 0 while reporting `offset` made the position lie.
-                log::warn!("seek failed: {e}; starting from the beginning");
+                nlog("W", &format!("seek failed: {e}; starting from the beginning"));
                 start_ms = 0;
             }
         }
@@ -598,21 +680,13 @@ fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
     Ok(Source { format, decoder, track_id, file_rate, duration_ms, start_ms, time_base })
 }
 
-/// Gapless: keep the same output stream and carry straight on with the next
-/// track when its sample rate matches.
 fn try_gapless(ctx: &mut DecodeCtx) -> bool {
     let old = CURRENT_INDEX.load(Ordering::SeqCst);
     let Some(next) = compute_auto_next(false) else { return false };
     let Some(path) = PLAYLIST.lock().get(next).cloned() else { return false };
     let Ok(src) = open_source(&path, 0) else { return false };
-    if src.file_rate as i32 != ctx.stream_rate || is_stale(ctx.gen) {
-        return false;
-    }
-    // Fails if the user picked another track in the meantime.
-    if CURRENT_INDEX
-        .compare_exchange(old, next as i64, Ordering::SeqCst, Ordering::SeqCst)
-        .is_err()
-    {
+    if src.file_rate as i32 != ctx.stream_rate || is_stale(ctx.gen) { return false; }
+    if CURRENT_INDEX.compare_exchange(old, next as i64, Ordering::SeqCst, Ordering::SeqCst).is_err() {
         return false;
     }
     DURATION_MS.store(src.duration_ms, Ordering::SeqCst);
@@ -644,14 +718,8 @@ fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
     *STREAM.lock() = stream_addr;
 
     let ctx = DecodeCtx {
-        format,
-        decoder,
-        track_id,
-        stream_rate,
-        start_offset_ms: start_ms,
-        gen,
-        time_base,
-        file_rate,
+        format, decoder, track_id, stream_rate,
+        start_offset_ms: start_ms, gen, time_base, file_rate,
     };
 
     let spawned = thread::Builder::new()
@@ -659,47 +727,35 @@ fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
         .spawn(move || run_session(ctx, stream_addr));
 
     match spawned {
-        Ok(handle) => {
-            *ACTIVE.lock() = Some(handle);
-            Ok(())
-        }
-        Err(e) => {
-            release_stream(stream);
-            Err(format!("spawn decode thread: {e}"))
-        }
+        Ok(handle) => { *ACTIVE.lock() = Some(handle); Ok(()) }
+        Err(e) => { release_stream(stream); Err(format!("spawn decode thread: {e}")) }
     }
 }
 
 fn play_index_locked(index: usize, offset_ms: u64, mode: StartMode) -> Result<(), String> {
     let path = {
         let pl = PLAYLIST.lock();
-        pl.get(index)
-            .cloned()
-            .ok_or_else(|| "invalid playlist index".to_string())?
+        pl.get(index).cloned().ok_or_else(|| "invalid playlist index".to_string())?
     };
     CURRENT_INDEX.store(index as i64, Ordering::SeqCst);
     start_internal(&path, offset_ms, mode)
 }
 
-/// User-initiated play of one index.
 fn play_index_user(index: usize, offset_ms: u64, mode: StartMode) -> Result<(), String> {
     let _t = TRANSPORT.lock();
     FAIL_STREAK.store(0, Ordering::SeqCst);
     play_index_locked(index, offset_ms, mode)
 }
 
-/// Plays `first`, skipping over files that cannot be opened.
 fn play_skipping_locked(first: usize, forward: bool) -> bool {
     let len = PLAYLIST.lock().len();
-    if len == 0 {
-        return false;
-    }
+    if len == 0 { return false; }
     let mut idx = first % len;
     for _ in 0..len {
         match play_index_locked(idx, 0, StartMode::Play) {
             Ok(()) => return true,
             Err(e) => {
-                log::warn!("cannot play index {idx}: {e}; skipping");
+                nlog("W", &format!("cannot play index {idx}: {e}; skipping"));
                 idx = if forward { (idx + 1) % len } else { (idx + len - 1) % len };
             }
         }
@@ -707,25 +763,22 @@ fn play_skipping_locked(first: usize, forward: bool) -> bool {
     false
 }
 
-/// Moves on after a track ended. Caller holds TRANSPORT.
 fn advance_locked(after_failure: bool) {
     let len = PLAYLIST.lock().len();
     let mut tries = 0usize;
     let mut candidate = compute_auto_next(after_failure);
     while let Some(ni) = candidate {
         if FAIL_STREAK.load(Ordering::SeqCst) as usize >= len.max(1) {
-            log::error!("every track failed in a row; stopping");
+            nlog("E", "every track failed in a row; stopping");
             break;
         }
         match play_index_locked(ni, 0, StartMode::Inherit) {
             Ok(()) => return,
             Err(e) => {
-                log::warn!("auto-advance: cannot play index {ni}: {e}");
+                nlog("W", &format!("auto-advance: cannot play index {ni}: {e}"));
                 FAIL_STREAK.fetch_add(1, Ordering::SeqCst);
                 tries += 1;
-                if tries >= len {
-                    break;
-                }
+                if tries >= len { break; }
                 candidate = compute_auto_next(true);
             }
         }
@@ -750,17 +803,12 @@ fn run_session(mut ctx: DecodeCtx, stream_addr: usize) {
     }));
     let reason = match outcome {
         Ok(r) => r,
-        Err(_) => {
-            log::error!("decode thread panicked; ending this track safely");
-            EndReason::DecodeFailed
-        }
+        Err(_) => { nlog("E", "decode thread panicked; ending this track safely"); EndReason::DecodeFailed }
     };
 
-    if reason == EndReason::Eof {
-        drain_stream(stream, gen);
-    }
+    if reason == EndReason::Eof { drain_stream(stream, gen); }
     release_stream(stream);
-    log::info!("playback loop finished: {:?}", reason);
+    nlog("I", &format!("playback loop finished: {:?}", reason));
 
     if reason != EndReason::Superseded && !is_stale(gen) {
         let follow = thread::Builder::new()
@@ -768,29 +816,18 @@ fn run_session(mut ctx: DecodeCtx, stream_addr: usize) {
             .spawn(move || {
                 let _ = panic::catch_unwind(AssertUnwindSafe(|| follow_up(gen, reason)));
             });
-        if let Err(e) = follow {
-            log::error!("could not spawn follow-up thread: {e}");
-        }
+        if let Err(e) = follow { nlog("E", &format!("could not spawn follow-up thread: {e}")); }
     }
 }
 
-/// Runs after a session ended on its own (not because of a user action).
 fn follow_up(gen: u64, reason: EndReason) {
     let _t = TRANSPORT.lock();
-    if is_stale(gen) {
-        return; // the user did something in the meantime
-    }
+    if is_stale(gen) { return; }
     match reason {
         EndReason::Superseded => {}
         EndReason::StreamLost => stop_locked(),
-        EndReason::Eof => {
-            FAIL_STREAK.store(0, Ordering::SeqCst);
-            advance_locked(false);
-        }
-        EndReason::DecodeFailed => {
-            FAIL_STREAK.fetch_add(1, Ordering::SeqCst);
-            advance_locked(true);
-        }
+        EndReason::Eof => { FAIL_STREAK.store(0, Ordering::SeqCst); advance_locked(false); }
+        EndReason::DecodeFailed => { FAIL_STREAK.fetch_add(1, Ordering::SeqCst); advance_locked(true); }
     }
 }
 
@@ -803,10 +840,8 @@ fn to_output_rate(stereo: Vec<f32>, in_frames: usize, ratio: f64, resample_pos: 
         for f in 0..out_frames {
             let i0 = f * 2;
             let i1 = i0 + 1;
-            let l = 0.5 * (stereo[i0 * 2] + stereo[i1 * 2]);
-            let r = 0.5 * (stereo[i0 * 2 + 1] + stereo[i1 * 2 + 1]);
-            out.push(l);
-            out.push(r);
+            out.push(0.5 * (stereo[i0 * 2] + stereo[i1 * 2]));
+            out.push(0.5 * (stereo[i0 * 2 + 1] + stereo[i1 * 2 + 1]));
         }
         out
     } else {
@@ -816,22 +851,19 @@ fn to_output_rate(stereo: Vec<f32>, in_frames: usize, ratio: f64, resample_pos: 
             let idx = (resample_pos.floor() as usize).min(in_frames - 1);
             let next = (idx + 1).min(in_frames - 1);
             let frac = (*resample_pos - idx as f64) as f32;
-            let l = stereo[idx * 2] * (1.0 - frac) + stereo[next * 2] * frac;
-            let r = stereo[idx * 2 + 1] * (1.0 - frac) + stereo[next * 2 + 1] * frac;
-            out.push(l);
-            out.push(r);
+            out.push(stereo[idx * 2] * (1.0 - frac) + stereo[next * 2] * frac);
+            out.push(stereo[idx * 2 + 1] * (1.0 - frac) + stereo[next * 2 + 1] * frac);
             *resample_pos += ratio;
         }
         *resample_pos -= in_frames as f64;
-        if *resample_pos < 0.0 {
-            *resample_pos = 0.0;
-        }
+        if *resample_pos < 0.0 { *resample_pos = 0.0; }
         out
     }
 }
 
 fn fail(msg: String) -> EndReason {
-    *LAST_ERROR.lock() = msg;
+    *LAST_ERROR.lock() = msg.clone();
+    nlog("E", &msg);
     EndReason::DecodeFailed
 }
 
@@ -853,117 +885,87 @@ fn decode_loop(
     let mut reset_streak: u32 = 0;
     let mut decode_err_streak: u32 = 0;
     let mut stalled_ms: u32 = 0;
-    // Set when the decoder asked for a reset; applied at the top of the next
-    // iteration (keeps the decoder un-borrowed while we call reset()).
     let mut pending_reset = false;
 
     loop {
-        if is_stale(gen) {
-            return EndReason::Superseded;
-        }
-        if pending_reset {
-            ctx.decoder.reset();
-            pending_reset = false;
-        }
+        if is_stale(gen) { return EndReason::Superseded; }
+        if pending_reset { ctx.decoder.reset(); pending_reset = false; }
         if !sync_stream_state(*stream, running) {
             thread::sleep(Duration::from_millis(10));
             continue;
         }
 
         let packet = match ctx.format.next_packet() {
-            Ok(p) => {
-                reset_streak = 0;
-                p
-            }
+            Ok(p) => { reset_streak = 0; p }
             Err(SymError::IoError(e)) => match e.kind() {
                 std::io::ErrorKind::UnexpectedEof => {
-                    // An "EOF" with (almost) no audio played means a broken file.
                     let produced = played_frames.saturating_sub(session_start_frames);
-                    return if produced >= (stream_rate as u64) / 4 {
-                        EndReason::Eof
-                    } else {
-                        EndReason::DecodeFailed
-                    };
+                    return if produced >= (stream_rate as u64) / 4 { EndReason::Eof } else { EndReason::DecodeFailed };
                 }
                 std::io::ErrorKind::Interrupted | std::io::ErrorKind::WouldBlock => {
                     thread::sleep(Duration::from_millis(2));
                     continue;
                 }
                 _ => {
-                    log::error!("packet io error: {e}");
+                    nlog("E", &format!("packet io error: {e}"));
                     return EndReason::DecodeFailed;
                 }
             },
             Err(SymError::ResetRequired) => {
                 reset_streak += 1;
-                if reset_streak > 50 {
-                    return fail("decoder keeps resetting".into());
-                }
+                if reset_streak > 50 { return fail("decoder keeps resetting".into()); }
                 ctx.decoder.reset();
                 continue;
             }
-            Err(e) => {
-                return fail(format!("read packet: {e}"));
-            }
+            Err(e) => return fail(format!("read packet: {e}")),
         };
 
-        if packet.track_id() != ctx.track_id {
-            continue;
-        }
-        let packet_ts = packet.ts();
+        if packet.track_id() != ctx.track_id { continue; }
 
         let decoded = match ctx.decoder.decode(&packet) {
-            Ok(d) => {
-                decode_err_streak = 0;
-                d
-            }
+            Ok(d) => { decode_err_streak = 0; d }
             Err(SymError::DecodeError(_)) => {
                 decode_err_streak += 1;
-                if decode_err_streak > 500 {
-                    return fail("too many decode errors".into());
+                if decode_err_streak <= 3 {
+                    nlog("W", &format!("decode error #{} on track {}", decode_err_streak, ctx.track_id));
                 }
+                if decode_err_streak > 500 { return fail("too many decode errors".into()); }
                 continue;
             }
             Err(SymError::ResetRequired) => {
                 reset_streak += 1;
-                if reset_streak > 50 {
-                    return EndReason::DecodeFailed;
-                }
+                if reset_streak > 50 { return EndReason::DecodeFailed; }
                 pending_reset = true;
                 continue;
             }
-            Err(e) => {
-                return fail(format!("decode: {e}"));
-            }
+            Err(e) => return fail(format!("decode: {e}")),
         };
 
-        // Use the *decoded* layout, not what the container header claimed, and
-        // grow the sample buffer if a later packet is bigger than the first
-        // (copy_interleaved_ref panics otherwise).
         let spec = *decoded.spec();
         let channels = spec.channels.count();
-        if channels == 0 {
-            continue;
-        }
+        if channels == 0 { continue; }
         let cap = decoded.capacity() as u64;
         if sample_buf.is_none() || cap > buf_cap_frames || channels != buf_channels {
             sample_buf = Some(SampleBuffer::<f32>::new(cap, spec));
             buf_cap_frames = cap;
             buf_channels = channels;
         }
-        let in_rate = if spec.rate > 0 { spec.rate as f64 } else { stream_rate as f64 };
 
-        let buf = match sample_buf.as_mut() {
-            Some(b) => b,
-            None => continue,
+        let spec_rate = spec.rate;
+        let in_rate = if (8000..=768_000).contains(&spec_rate) {
+            spec_rate as f64
+        } else if (8000..=768_000).contains(&ctx.file_rate) {
+            ctx.file_rate as f64
+        } else {
+            stream_rate as f64
         };
+
+        let buf = match sample_buf.as_mut() { Some(b) => b, None => continue };
         buf.copy_interleaved_ref(decoded);
         let samples = buf.samples();
 
         let in_frames = samples.len() / channels;
-        if in_frames == 0 {
-            continue;
-        }
+        if in_frames == 0 { continue; }
 
         let mut stereo: Vec<f32> = Vec::with_capacity(in_frames * 2);
         for f in 0..in_frames {
@@ -979,12 +981,14 @@ fn decode_loop(
         eq.process(&mut out_stereo, stream_rate as f32);
 
         let total_out_frames = out_stereo.len() / 2;
+        if total_out_frames == 0 {
+            // Resample produced nothing (should not happen with valid rates).
+            continue;
+        }
+
         let mut offset = 0usize;
         while offset < total_out_frames {
-            if is_stale(gen) {
-                return EndReason::Superseded;
-            }
-            // Paused mid-packet: hold the remaining samples until resumed.
+            if is_stale(gen) { return EndReason::Superseded; }
             if !sync_stream_state(*stream, running) {
                 thread::sleep(Duration::from_millis(10));
                 continue;
@@ -1001,14 +1005,12 @@ fn decode_loop(
             };
 
             if written < 0 {
-                if is_stale(gen) {
-                    return EndReason::Superseded;
-                }
+                if is_stale(gen) { return EndReason::Superseded; }
                 if written == AAUDIO_ERROR_WOULD_BLOCK || written == AAUDIO_ERROR_TIMEOUT {
                     thread::sleep(Duration::from_millis(5));
                     continue;
                 }
-                log::warn!("AAudioStream_write error: {written}");
+                nlog("W", &format!("AAudioStream_write error: {written}"));
                 if !recover_stream(stream, stream_rate, running, &mut reopen_attempts) {
                     return EndReason::StreamLost;
                 }
@@ -1017,10 +1019,9 @@ fn decode_loop(
             }
 
             if written == 0 {
-                // Buffer did not accept anything within the timeout.
                 stalled_ms += (WRITE_TIMEOUT_NS / 1_000_000) as u32;
                 if stalled_ms >= STALL_LIMIT_MS {
-                    log::warn!("audio stream stalled; re-opening");
+                    nlog("W", "audio stream stalled; re-opening");
                     if !recover_stream(stream, stream_rate, running, &mut reopen_attempts) {
                         return EndReason::StreamLost;
                     }
@@ -1033,7 +1034,7 @@ fn decode_loop(
             let w = written as usize;
             offset += w;
             played_frames += w as u64;
-            let pos_ms = ts_to_ms(packet_ts, ctx.time_base, ctx.file_rate);
+            let pos_ms = played_frames * 1000 / stream_rate as u64;
             POSITION_MS.store(pos_ms, Ordering::Relaxed);
         }
     }
@@ -1066,18 +1067,20 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_init(
     _env: JNIEnv<'_>,
     _class: JClass<'_>,
 ) {
-    // Safe to call any number of times (Activity re-creation calls it again).
-    // The old ndk_context::initialize_android_context call panicked on the
-    // second call, and a panic across JNI aborts the app. It was never needed:
-    // this crate talks to AAudio directly.
     INIT.call_once(|| {
         android_logger::init_once(
-            android_logger::Config::default().with_max_level(log::LevelFilter::Info),
+            android_logger::Config::default()
+                .with_tag("MeowcenzoRust")
+                .with_max_level(log::LevelFilter::Info),
         );
         panic::set_hook(Box::new(|info| {
-            log::error!("rust panic: {info}");
+            let msg = format!("rust panic: {info}");
+            log::error!("{}", msg);
+            let mut q = NATIVE_LOG.lock();
+            if q.len() >= 300 { q.pop_front(); }
+            q.push_back(format!("[E] {}", msg));
         }));
-        log::info!("Rust core initialized");
+        nlog("I", "Rust core initialized");
     });
 }
 
@@ -1092,21 +1095,11 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_setPlaylist(
             Ok(v) => v.into(),
             Err(_) => return JNI_FALSE,
         };
-        let items: Vec<String> = s
-            .split('\n')
-            .map(|x| x.trim().to_string())
-            .filter(|x| !x.is_empty())
-            .collect();
-
+        let items: Vec<String> = s.split('\n').map(|x| x.trim().to_string()).filter(|x| !x.is_empty()).collect();
         let mut pl = PLAYLIST.lock();
-        // Keep pointing at the playing track if it is still in the new list;
-        // otherwise next()/auto-advance would restart from the wrong index.
         let cur = CURRENT_INDEX.load(Ordering::SeqCst);
         let current_path = if cur >= 0 { pl.get(cur as usize).cloned() } else { None };
-        let new_idx = current_path
-            .and_then(|p| items.iter().position(|x| *x == p))
-            .map(|i| i as i64)
-            .unwrap_or(-1);
+        let new_idx = current_path.and_then(|p| items.iter().position(|x| *x == p)).map(|i| i as i64).unwrap_or(-1);
         *pl = items;
         CURRENT_INDEX.store(new_idx, Ordering::SeqCst);
         JNI_TRUE
@@ -1123,10 +1116,7 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_playIndex(
     guarded(JNI_FALSE, || {
         match play_index_user(index.max(0) as usize, offset_ms.max(0) as u64, StartMode::Play) {
             Ok(()) => JNI_TRUE,
-            Err(e) => {
-                log::error!("playIndex failed: {e}");
-                JNI_FALSE
-            }
+            Err(e) => { nlog("E", &format!("playIndex failed: {e}")); JNI_FALSE }
         }
     })
 }
@@ -1142,74 +1132,47 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_playFile(
             Ok(s) => s.into(),
             Err(_) => return JNI_FALSE,
         };
+        nlog("I", &format!("playFile: {}", path_str));
         let idx = {
             let mut pl = PLAYLIST.lock();
-            if let Some(pos) = pl.iter().position(|p| p == &path_str) {
-                pos
-            } else {
-                pl.clear();
-                pl.push(path_str);
-                0
-            }
+            if let Some(pos) = pl.iter().position(|p| p == &path_str) { pos }
+            else { pl.clear(); pl.push(path_str); 0 }
         };
         match play_index_user(idx, 0, StartMode::Play) {
             Ok(()) => JNI_TRUE,
-            Err(e) => {
-                log::error!("playFile failed: {e}");
-                JNI_FALSE
-            }
+            Err(e) => { nlog("E", &format!("playFile failed: {e}")); JNI_FALSE }
         }
     })
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_pause(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_pause(_env: JNIEnv<'_>, _class: JClass<'_>) {
     guarded((), || {
         PLAYING.store(false, Ordering::SeqCst);
         let g = STREAM.lock();
-        if *g != 0 {
-            unsafe {
-                AAudioStream_requestPause(*g as *mut AAudioStream);
-            }
-        }
-        log::info!("pause called");
+        if *g != 0 { unsafe { AAudioStream_requestPause(*g as *mut AAudioStream); } }
+        nlog("I", "pause called");
     })
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_resume(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_resume(_env: JNIEnv<'_>, _class: JClass<'_>) {
     guarded((), || {
         let loaded = ACTIVE.lock().is_some() || TRANSITIONING.load(Ordering::SeqCst);
         if loaded {
             PLAYING.store(true, Ordering::SeqCst);
             let g = STREAM.lock();
-            if *g != 0 {
-                unsafe {
-                    AAudioStream_requestStart(*g as *mut AAudioStream);
-                }
-            }
+            if *g != 0 { unsafe { AAudioStream_requestStart(*g as *mut AAudioStream); } }
         }
-        log::info!("resume called");
+        nlog("I", "resume called");
     })
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_stop(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_stop(_env: JNIEnv<'_>, _class: JClass<'_>) {
     guarded((), || {
-        {
-            let _t = TRANSPORT.lock();
-            stop_locked();
-        }
-        log::info!("stop called");
+        { let _t = TRANSPORT.lock(); stop_locked(); }
+        nlog("I", "stop called");
     })
 }
 
@@ -1221,50 +1184,32 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_seekTo(
 ) {
     guarded((), || {
         let idx = CURRENT_INDEX.load(Ordering::SeqCst);
-        if idx < 0 {
-            return;
-        }
-        // Inherit: a seek while paused stays paused, and a pause pressed
-        // during the seek is not overwritten.
+        if idx < 0 { return; }
         let _ = play_index_user(idx as usize, position_ms.max(0) as u64, StartMode::Inherit);
-        log::info!("seekTo called: {}", position_ms);
+        nlog("I", &format!("seekTo called: {}", position_ms));
     })
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_next(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_next(_env: JNIEnv<'_>, _class: JClass<'_>) {
     guarded((), || {
         let _t = TRANSPORT.lock();
         let len = PLAYLIST.lock().len();
-        if len == 0 {
-            return;
-        }
+        if len == 0 { return; }
         FAIL_STREAK.store(0, Ordering::SeqCst);
         let cur = CURRENT_INDEX.load(Ordering::SeqCst);
         let cur_idx = if cur >= 0 { cur as usize } else { 0 };
-        let next_idx = if SHUFFLE.load(Ordering::SeqCst) {
-            random_index(len, cur_idx)
-        } else {
-            (cur_idx + 1) % len
-        };
+        let next_idx = if SHUFFLE.load(Ordering::SeqCst) { random_index(len, cur_idx) } else { (cur_idx + 1) % len };
         let _ = play_skipping_locked(next_idx, true);
     })
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_previous(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_previous(_env: JNIEnv<'_>, _class: JClass<'_>) {
     guarded((), || {
         let _t = TRANSPORT.lock();
         let len = PLAYLIST.lock().len();
-        if len == 0 {
-            return;
-        }
+        if len == 0 { return; }
         FAIL_STREAK.store(0, Ordering::SeqCst);
         let cur = CURRENT_INDEX.load(Ordering::SeqCst);
         let cur_idx = if cur >= 0 { cur as usize } else { 0 };
@@ -1274,88 +1219,50 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_previous(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_setShuffle(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    enabled: jboolean,
-) {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_setShuffle(_env: JNIEnv<'_>, _class: JClass<'_>, enabled: jboolean) {
     SHUFFLE.store(enabled != 0, Ordering::SeqCst);
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_setRepeatMode(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    mode: jint,
-) {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_setRepeatMode(_env: JNIEnv<'_>, _class: JClass<'_>, mode: jint) {
     REPEAT_MODE.store(mode, Ordering::SeqCst);
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_getPositionMs(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jlong {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_getPositionMs(_env: JNIEnv<'_>, _class: JClass<'_>) -> jlong {
     POSITION_MS.load(Ordering::Relaxed) as jlong
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_getDurationMs(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jlong {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_getDurationMs(_env: JNIEnv<'_>, _class: JClass<'_>) -> jlong {
     DURATION_MS.load(Ordering::Relaxed) as jlong
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_isPlaying(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jboolean {
-    if PLAYING.load(Ordering::Relaxed) {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_isPlaying(_env: JNIEnv<'_>, _class: JClass<'_>) -> jboolean {
+    if PLAYING.load(Ordering::Relaxed) { JNI_TRUE } else { JNI_FALSE }
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_isActive(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jboolean {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_isActive(_env: JNIEnv<'_>, _class: JClass<'_>) -> jboolean {
     guarded(JNI_FALSE, || {
-        // Stays true across track changes and seeks so the service and UI
-        // never mistake a transition for "playback ended".
-        if TRANSITIONING.load(Ordering::SeqCst) || ACTIVE.lock().is_some() {
-            JNI_TRUE
-        } else {
-            JNI_FALSE
-        }
+        if TRANSITIONING.load(Ordering::SeqCst) || ACTIVE.lock().is_some() { JNI_TRUE } else { JNI_FALSE }
     })
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_getCurrentIndex(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jint {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_getCurrentIndex(_env: JNIEnv<'_>, _class: JClass<'_>) -> jint {
     CURRENT_INDEX.load(Ordering::Relaxed) as jint
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_getCurrentPath(
-    env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jstring {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_getCurrentPath(env: JNIEnv<'_>, _class: JClass<'_>) -> jstring {
     guarded(std::ptr::null_mut(), || {
         let idx = CURRENT_INDEX.load(Ordering::Relaxed);
         if idx >= 0 {
             let path = PLAYLIST.lock().get(idx as usize).cloned();
             if let Some(path) = path {
-                if let Ok(js) = env.new_string(path) {
-                    return js.into_raw();
-                }
+                if let Ok(js) = env.new_string(path) { return js.into_raw(); }
             }
         }
         std::ptr::null_mut()
@@ -1363,10 +1270,7 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_getCurrentPath(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_getLastError(
-    env: JNIEnv<'_>,
-    _class: JClass<'_>,
-) -> jstring {
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_getLastError(env: JNIEnv<'_>, _class: JClass<'_>) -> jstring {
     guarded(std::ptr::null_mut(), || {
         let msg = LAST_ERROR.lock().clone();
         match env.new_string(msg) {
@@ -1374,4 +1278,20 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_getLastError(
             Err(_) => std::ptr::null_mut(),
         }
     })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_getNativeLog(env: JNIEnv<'_>, _class: JClass<'_>) -> jstring {
+    guarded(std::ptr::null_mut(), || {
+        let text = NATIVE_LOG.lock().iter().cloned().collect::<Vec<_>>().join("\n");
+        match env.new_string(text) {
+            Ok(js) => js.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_clearNativeLog(_env: JNIEnv<'_>, _class: JClass<'_>) {
+    guarded((), || { NATIVE_LOG.lock().clear(); })
 }

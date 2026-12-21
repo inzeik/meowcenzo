@@ -48,8 +48,9 @@ import com.meowcenzo.ui.theme.TextSecondary
 import java.util.Locale
 
 fun formatMs(ms: Long): String {
-    if (ms <= 0L) return "--:--"
-    val totalSeconds = ms / 1000
+    val safe = if (ms in 1L..86_400_000L) ms else 0L
+    if (safe <= 0L) return "--:--"
+    val totalSeconds = safe / 1000
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return String.format(Locale.US, "%02d:%02d", minutes, seconds)

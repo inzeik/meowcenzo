@@ -13,12 +13,15 @@ import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import com.meowcenzo.NativePlayer
 import com.meowcenzo.PlaybackService
+import com.meowcenzo.data.AppLog
 import com.meowcenzo.data.LyricsExtractor
 import com.meowcenzo.data.ParsedLyrics
 import com.meowcenzo.data.Preferences
 import com.meowcenzo.data.Track
 import com.meowcenzo.data.TrackOverride
 import com.meowcenzo.data.readTrackMetadata
+import com.meowcenzo.data.safeDurationMs
+import com.meowcenzo.data.safePositionMs
 import com.meowcenzo.data.scanAudioFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -49,11 +52,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var searchQuery by mutableStateOf("")
     var showSearch by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
+    var showDebugLog by mutableStateOf(false)
     var showBrowse by mutableStateOf(false)
     var showQueue by mutableStateOf(false)
     var showEqualizer by mutableStateOf(false)
 
-    // Appearance
     var dynamicColor by mutableStateOf(prefs.flag("dynamic_color", true))
         private set
     var miniStyle by mutableStateOf(prefs.text("mini_style", "CARD"))
@@ -77,7 +80,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun toggleMiniPrevious() { miniPrevious = !miniPrevious; prefs.put("mini_previous", miniPrevious) }
 
-    // Equaliser
     var eqEnabled by mutableStateOf(prefs.flag("eq_on", false))
         private set
     var eqGains by mutableStateOf(
@@ -95,12 +97,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun applyEqualizer() {
-        // Fails only if the native library has not been rebuilt yet.
         runCatching { NativePlayer.setEqualizer(eqEnabled, eqGains.joinToString(",")) }
             .onFailure { showToast("REBUILD THE AUDIO ENGINE") }
     }
 
-    // Queue
     private fun updateQueue(queue: List<Track>) {
         activeQueue = queue
         NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
@@ -196,7 +196,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         get() = allTracks.filter { likedPaths.contains(it.path) }
 
     val totalDurationMs: Long
-        get() = allTracks.sumOf { it.durationMs }
+        get() = allTracks.sumOf { safeDurationMs(it.durationMs) }
 
     val sortLabel: String
         get() = when (sortMode) {
@@ -230,19 +230,19 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 0 -> list.sortedBy { it.title.lowercase() }
                 1 -> list.sortedByDescending { it.title.lowercase() }
                 2 -> list.sortedWith(compareBy({ it.artist.lowercase() }, { it.title.lowercase() }))
-                3 -> list.sortedBy { it.durationMs }
+                3 -> list.sortedBy { safeDurationMs(it.durationMs) }
                 4 -> list.sortedBy { it.codecInfo.lowercase() }
                 else -> list
             }
         }
 
-    // M4A can hold AAC or ALAC, so the detected codec matters as well as the extension.
     private fun isLossless(track: Track): Boolean =
         track.fileName.substringAfterLast('.', "").lowercase() in
                 setOf("flac", "wav", "aiff", "aif", "alac") ||
                 track.codecInfo.contains("ALAC", ignoreCase = true)
 
     init {
+        AppLog.log("VM init")
         NativePlayer.setShuffle(shuffle)
         NativePlayer.setRepeatMode(repeatMode)
         applyEqualizer()
@@ -258,6 +258,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             title = ov?.title ?: track.title,
             artist = ov?.artist ?: track.artist,
             album = ov?.album ?: track.album,
+            durationMs = safeDurationMs(track.durationMs),
             customCoverPath = cover ?: track.customCoverPath
         )
     }
@@ -290,10 +291,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             rebuildRecent()
             restoreSession()
             isScanning = false
+            AppLog.log("scanLibrary: ${tracks.size} tracks")
         }
     }
 
-    /** Brings back the last queue, song and position, paused. */
     private fun restoreSession() {
         if (currentTrack != null || NativePlayer.isActive()) return
         val path = prefs.lastTrackPath ?: return
@@ -306,8 +307,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
         currentIndex = queue.indexOfFirst { it.path == path }
         currentTrack = track
-        durationMs = track.durationMs
-        positionMs = prefs.lastPositionMs.coerceIn(0L, track.durationMs.coerceAtLeast(0L))
+        durationMs = safeDurationMs(track.durationMs)
+        positionMs = safePositionMs(prefs.lastPositionMs)
+            .coerceIn(0L, durationMs.coerceAtLeast(0L))
         loadLyricsFor(path)
     }
 
@@ -319,7 +321,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }.map { applyOverrides(it) }
     }
 
-    // ---------- Lyrics loading & saving ----------
     private fun parseLyricsText(raw: String): ParsedLyrics {
         val lrcLines = LyricsExtractor.parseLrc(raw)
         return if (lrcLines.isNotEmpty() && lrcLines.any { it.timestampMs > 0L }) {
@@ -333,11 +334,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         scope.launch {
             val parsed = withContext(Dispatchers.IO) {
                 val custom = lyricsOverrides[path]
-                if (!custom.isNullOrBlank()) {
-                    parseLyricsText(custom)
-                } else {
-                    LyricsExtractor.loadLyrics(path)
-                }
+                if (!custom.isNullOrBlank()) parseLyricsText(custom)
+                else LyricsExtractor.loadLyrics(path)
             }
             if (currentTrack?.path == path) {
                 parsedLyrics = parsed
@@ -388,37 +386,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // ---------- External URI playback ----------
     private fun syncTrackDuration(path: String, realDurationMs: Long) {
-        if (realDurationMs <= 0L) return
+        val real = safeDurationMs(realDurationMs)
+        if (real <= 0L) return
 
         var changed = false
         val newAll = allTracks.map { t ->
-            if (t.path == path && t.durationMs != realDurationMs) {
+            if (t.path == path && t.durationMs != real) {
                 changed = true
-                t.copy(durationMs = realDurationMs)
+                t.copy(durationMs = real)
             } else t
         }
         if (changed) allTracks = newAll
 
         val newQueue = activeQueue.map { t ->
-            if (t.path == path && t.durationMs != realDurationMs) {
-                t.copy(durationMs = realDurationMs)
-            } else t
+            if (t.path == path && t.durationMs != real) t.copy(durationMs = real) else t
         }
         if (newQueue != activeQueue) activeQueue = newQueue
 
         val newRecent = recentTracks.map { t ->
-            if (t.path == path && t.durationMs != realDurationMs) {
-                t.copy(durationMs = realDurationMs)
-            } else t
+            if (t.path == path && t.durationMs != real) t.copy(durationMs = real) else t
         }
         if (newRecent != recentTracks) recentTracks = newRecent
 
         val newPlaylist = playlistTracks.map { t ->
-            if (t.path == path && t.durationMs != realDurationMs) {
-                t.copy(durationMs = realDurationMs)
-            } else t
+            if (t.path == path && t.durationMs != real) t.copy(durationMs = real) else t
         }
         if (newPlaylist != playlistTracks) {
             playlistTracks = newPlaylist
@@ -426,8 +418,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
 
         currentTrack?.let { ct ->
-            if (ct.path == path && ct.durationMs != realDurationMs) {
-                currentTrack = ct.copy(durationMs = realDurationMs)
+            if (ct.path == path && ct.durationMs != real) {
+                currentTrack = ct.copy(durationMs = real)
             }
         }
     }
@@ -439,13 +431,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
             var displayName: String? = null
             try {
-                resolver.query(
-                    uri,
-                    arrayOf(OpenableColumns.DISPLAY_NAME),
-                    null,
-                    null,
-                    null
-                )?.use { c ->
+                resolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                     if (c.moveToFirst()) displayName = c.getString(0)
                 }
             } catch (_: Exception) {
@@ -477,13 +463,13 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
 
             if (!copied) {
+                AppLog.error("playExternalUri: copy failed")
                 showToast("CANNOT READ EXTERNAL FILE")
                 return@launch
             }
 
-            val track = withContext(Dispatchers.IO) {
-                readTrackMetadata(outFile)
-            }.copy(fileName = displayName ?: outFile.name)
+            val track = withContext(Dispatchers.IO) { readTrackMetadata(outFile) }
+                .copy(fileName = displayName ?: outFile.name)
 
             val existing = allTracks.indexOfFirst { it.path == track.path }
             val updatedAll = if (existing >= 0) {
@@ -507,7 +493,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (queue.isEmpty() || index !in queue.indices) return
         val track = queue[index]
         activeQueue = queue
-        // The audio device is opened off the UI thread, so the app cannot freeze.
+        AppLog.log("playTrackAt: ${track.title} [${track.codecInfo}] path=${track.path}")
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
@@ -519,7 +505,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 isPlaying = true
                 isActive = true
                 positionMs = startMs
-                durationMs = track.durationMs.takeIf { it in 1L..86_400_000L } ?: 0L
+                durationMs = safeDurationMs(track.durationMs)
                 prefs.lastTrackPath = track.path
                 prefs.lastPositionMs = startMs
                 prefs.queuePaths = queue.map { it.path }
@@ -527,9 +513,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 rebuildRecent()
                 loadLyricsFor(track.path)
                 startPlaybackService(track)
+                AppLog.log("playTrackAt OK: ${track.title}")
             } else {
                 val reason = withContext(Dispatchers.IO) { NativePlayer.getLastError() }
-                showToast("CANNOT PLAY: ${reason?.takeIf { it.isNotBlank() } ?: track.fileName}".uppercase())
+                    ?.takeIf { it.isNotBlank() } ?: "unknown native error"
+                AppLog.error("playTrackAt FAILED: ${track.title} -> $reason")
+                showToast("CANNOT PLAY: $reason".uppercase())
             }
         }
     }
@@ -652,11 +641,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             artist = newArtist.ifBlank { track.artist },
             album = newAlbum.ifBlank { track.album }
         )
-        if (newCoverPath != null) {
-            coverOverrides[track.path] = newCoverPath
-        } else {
-            coverOverrides.remove(track.path)
-        }
+        if (newCoverPath != null) coverOverrides[track.path] = newCoverPath
+        else coverOverrides.remove(track.path)
         prefs.saveMetaOverrides(metaOverrides)
         prefs.saveCoverOverrides(coverOverrides)
         refreshListsWithOverrides()
@@ -684,10 +670,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun startSleepTimer(minutes: Int) {
-        if (minutes <= 0) {
-            cancelSleepTimer()
-            return
-        }
+        if (minutes <= 0) { cancelSleepTimer(); return }
         sleepTimerMinutes = minutes
         prefs.sleepTimerMinutes = minutes
         sleepEndTimeMs = System.currentTimeMillis() + minutes * 60_000L
@@ -705,13 +688,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         showToast("SLEEP TIMER OFF")
     }
 
-    fun openNowPlaying() {
-        nowPlayingExpanded = true
-    }
-
-    fun closeNowPlaying() {
-        nowPlayingExpanded = false
-    }
+    fun openNowPlaying() { nowPlayingExpanded = true }
+    fun closeNowPlaying() { nowPlayingExpanded = false }
 
     fun toggleLike(track: Track?) {
         val path = track?.path ?: return
@@ -730,10 +708,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun addToPlaylist(track: Track?) {
         val t = track ?: return
-        if (playlistTracks.any { it.path == t.path }) {
-            showToast("ALREADY IN PLAYLIST")
-            return
-        }
+        if (playlistTracks.any { it.path == t.path }) { showToast("ALREADY IN PLAYLIST"); return }
         val updated = playlistTracks + t
         playlistTracks = updated
         prefs.savePlaylist(updated)
@@ -773,10 +748,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         val share = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_SUBJECT, t.title.uppercase())
-            putExtra(
-                Intent.EXTRA_TEXT,
-                "PLAYING \"${t.title.uppercase()}\" // ${t.artist.uppercase()} ON MEOWCENZO"
-            )
+            putExtra(Intent.EXTRA_TEXT, "PLAYING \"${t.title.uppercase()}\" // ${t.artist.uppercase()} ON MEOWCENZO")
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         app.startActivity(Intent.createChooser(share, "SHARE TRACK").apply {
@@ -800,8 +772,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     val playing = NativePlayer.isPlaying()
                     val active = NativePlayer.isActive()
                     val idx = NativePlayer.getCurrentIndex()
-                    val pos = NativePlayer.getPositionMs()
-                    val dur = NativePlayer.getDurationMs()
+                    val rawPos = NativePlayer.getPositionMs()
+                    val rawDur = NativePlayer.getDurationMs()
+
+                    val pos = safePositionMs(rawPos)
+                    val dur = safeDurationMs(rawDur)
 
                     isPlaying = playing
                     isActive = active
@@ -822,16 +797,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     }
 
-                    if (active && seekDragMs == null) {
-                        positionMs = pos
-                    }
-
                     val resolvedDuration = when {
                         dur > 0L -> dur
-                        (currentTrack?.durationMs ?: 0L) > 0L -> currentTrack!!.durationMs
+                        safeDurationMs(currentTrack?.durationMs ?: 0L) > 0L -> safeDurationMs(currentTrack!!.durationMs)
                         else -> 0L
                     }
                     durationMs = resolvedDuration
+
+                    if (active && seekDragMs == null) {
+                        positionMs = if (resolvedDuration > 0L) pos.coerceAtMost(resolvedDuration) else pos
+                    }
 
                     if (dur > 0L && currentTrack != null && currentTrack!!.durationMs != dur) {
                         syncTrackDuration(currentTrack!!.path, dur)
@@ -855,12 +830,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                             prefs.lastPositionMs = pos
                         }
                     }
-
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // A bad frame of state must never take the whole app down.
                     android.util.Log.e("PlayerViewModel", "poll iteration failed", e)
+                    AppLog.error("poll failed: ${e.javaClass.simpleName}: ${e.message}")
                 }
                 delay(250)
             }
@@ -876,13 +850,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             putExtra(PlaybackService.EXTRA_DURATION, track.durationMs)
         }
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                app.startForegroundService(intent)
-            } else {
-                app.startService(intent)
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) app.startForegroundService(intent)
+            else app.startService(intent)
         } catch (e: Exception) {
             android.util.Log.e("PlayerViewModel", "could not start playback service", e)
+            AppLog.error("startPlaybackService: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
@@ -894,9 +866,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             putExtra(PlaybackService.EXTRA_ARTIST, track.artist.uppercase())
             putExtra(PlaybackService.EXTRA_DURATION, track.durationMs)
         }
-        // From the background (screen off, track auto-advanced) a plain startService()
-        // throws IllegalStateException on Android 8+ unless the foreground service is
-        // already running. That used to crash the app at the end of a song.
         try {
             app.startService(intent)
         } catch (e: Exception) {

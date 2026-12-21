@@ -1,10 +1,8 @@
 package com.meowcenzo.ui.screens
 
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,17 +18,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.meowcenzo.ui.components.MeowLogo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -38,25 +31,23 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     onFinished: () -> Unit
 ) {
-    val bg = Color(0xFF0B090A)
+    val bg = Color(0xFF100E0E)
     val accent = Color(0xFFD5333B)
 
-    val logoScale = remember { Animatable(0.78f) }
+    val logoScale = remember { Animatable(0.84f) }
     val logoAlpha = remember { Animatable(0f) }
     val textAlpha = remember { Animatable(0f) }
-    val waveProgress = remember { Animatable(0f) }
 
     LaunchedEffect(Unit) {
-        launch { logoAlpha.animateTo(1f, tween(320)) }
+        launch { logoAlpha.animateTo(1f, tween(260)) }
         launch {
             logoScale.animateTo(
                 targetValue = 1f,
-                animationSpec = spring(dampingRatio = 0.72f, stiffness = 260f)
+                animationSpec = spring(dampingRatio = 0.76f, stiffness = 260f)
             )
         }
-        launch { waveProgress.animateTo(1f, tween(680, easing = FastOutSlowInEasing)) }
-        delay(350)
-        textAlpha.animateTo(1f, tween(420))
+        delay(200)
+        textAlpha.animateTo(1f, tween(360))
         delay(1000)
         onFinished()
     }
@@ -68,21 +59,19 @@ fun SplashScreen(
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
+            MeowLogo(
                 modifier = Modifier
-                    .size(160.dp)
+                    .size(128.dp)
                     .scale(logoScale.value)
                     .alpha(logoAlpha.value),
-                contentAlignment = Alignment.Center
-            ) {
-                com.meowcenzo.ui.components.MeowLogo(Modifier.fillMaxSize().scale(0.6f))
-            }
+                animated = true
+            )
 
             Spacer(Modifier.height(22.dp))
 
             Text(
                 text = "MEOWCENZO",
-                color = Color.White,
+                color = Color(0xFFF3E9D5),
                 fontSize = 20.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,

@@ -1,5 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
 
-    <style name="Theme.Meowcenzo" parent="android:Theme.Material.Light.NoActionBar" />
+    <style name="Theme.Meowcenzo" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF100E0E</item>
+        <item name="android:statusBarColor">#FF100E0E</item>
+        <item name="android:navigationBarColor">#FF100E0E</item>
+        <item name="android:windowLightStatusBar">false</item>
+
+        <!-- Android 12+ system splash: white icon background matching launcher tile -->
+        <item name="android:windowSplashScreenBackground">#FF100E0E</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+        <item name="android:windowSplashScreenIconBackgroundColor">#FFF7F6F4</item>
+    </style>
+
 </resources>

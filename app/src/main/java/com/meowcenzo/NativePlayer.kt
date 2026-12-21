@@ -11,7 +11,6 @@ object NativePlayer {
     @Volatile
     private var initialized = false
 
-    /** Safe to call from every Activity.onCreate (it is re-created on rotation, theme change, ...). */
     @Synchronized
     fun ensureInit() {
         if (!initialized) {
@@ -37,4 +36,6 @@ object NativePlayer {
     external fun getCurrentIndex(): Int
     external fun getCurrentPath(): String?
     external fun getLastError(): String?
+    external fun getNativeLog(): String
+    external fun clearNativeLog()
 }
