@@ -48,6 +48,7 @@ import com.meowcenzo.ui.theme.TextSecondary
 import java.util.Locale
 
 fun formatMs(ms: Long): String {
+    if (ms <= 0L) return "--:--"
     val totalSeconds = ms / 1000
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60

@@ -36,4 +36,5 @@ object NativePlayer {
     external fun isActive(): Boolean
     external fun getCurrentIndex(): Int
     external fun getCurrentPath(): String?
+    external fun getLastError(): String?
 }

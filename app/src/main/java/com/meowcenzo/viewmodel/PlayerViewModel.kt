@@ -506,26 +506,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun playTrackAt(index: Int, queue: List<Track>, startMs: Long = 0L) {
         if (queue.isEmpty() || index !in queue.indices) return
         val track = queue[index]
-
         activeQueue = queue
-        NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
-        val ok = NativePlayer.playIndex(index, startMs)
-        if (ok) {
-            currentIndex = index
-            currentTrack = track
-            isPlaying = true
-            isActive = true
-            positionMs = startMs
-            durationMs = track.durationMs
-            prefs.lastTrackPath = track.path
-            prefs.lastPositionMs = startMs
-            prefs.queuePaths = queue.map { it.path }
-            prefs.addRecent(track.path)
-            rebuildRecent()
-            loadLyricsFor(track.path)
-            startPlaybackService(track)
-        } else {
-            showToast("CANNOT PLAY ${track.fileName.uppercase()}")
+        // The audio device is opened off the UI thread, so the app cannot freeze.
+        scope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
+                NativePlayer.playIndex(index, startMs)
+            }
+            if (ok) {
+                currentIndex = index
+                currentTrack = track
+                isPlaying = true
+                isActive = true
+                positionMs = startMs
+                durationMs = track.durationMs.takeIf { it in 1L..86_400_000L } ?: 0L
+                prefs.lastTrackPath = track.path
+                prefs.lastPositionMs = startMs
+                prefs.queuePaths = queue.map { it.path }
+                prefs.addRecent(track.path)
+                rebuildRecent()
+                loadLyricsFor(track.path)
+                startPlaybackService(track)
+            } else {
+                val reason = withContext(Dispatchers.IO) { NativePlayer.getLastError() }
+                showToast("CANNOT PLAY: ${reason?.takeIf { it.isNotBlank() } ?: track.fileName}".uppercase())
+            }
         }
     }
 

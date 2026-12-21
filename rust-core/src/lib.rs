@@ -35,7 +35,7 @@ use symphonia::core::formats::{FormatOptions, FormatReader, SeekMode, SeekTo};
 use symphonia::core::io::MediaSourceStream;
 use symphonia::core::meta::MetadataOptions;
 use symphonia::core::probe::Hint;
-use symphonia::core::units::Time;
+use symphonia::core::units::{Time, TimeBase};
 use symphonia::default::{get_codecs, get_probe};
 
 // ---------- Raw AAudio FFI ----------
@@ -104,6 +104,8 @@ static PLAYBACK_GEN: AtomicU64 = AtomicU64::new(0);
 static TRANSITIONING: AtomicBool = AtomicBool::new(false);
 /// Consecutive tracks that failed to play; stops endless skip loops.
 static FAIL_STREAK: AtomicU32 = AtomicU32::new(0);
+/// Why the last playback attempt failed, shown to the user.
+static LAST_ERROR: Mutex<String> = Mutex::new(String::new());
 
 /// 10-band equaliser settings (gains in dB). The version tells the decode thread to rebuild.
 static EQ: Mutex<(bool, [f32; 10])> = Mutex::new((false, [0.0; 10]));
@@ -209,6 +211,8 @@ struct DecodeCtx {
     stream_rate: i32,
     start_offset_ms: u64,
     gen: u64,
+    time_base: Option<TimeBase>,
+    file_rate: usize,
 }
 
 struct TransitionGuard;
@@ -285,6 +289,32 @@ fn release_stream(stream: *mut AAudioStream) {
         AAudioStream_requestStop(stream);
         AAudioStream_close(stream);
     }
+}
+
+/// Tries the file's own rate first, then rates devices commonly accept.
+/// Works for any PCM rate (44.1 kHz up to 384 kHz) and any bit depth, since
+/// decoded audio is always passed to the device as 32-bit float.
+fn open_output(file_rate: i32) -> Result<(*mut AAudioStream, i32), String> {
+    let mut rates = vec![file_rate];
+    for r in [48000, 44100, 96000, 192000, 384000] {
+        if !rates.contains(&r) {
+            rates.push(r);
+        }
+    }
+    let mut last = String::from("no output rate");
+    for rate in rates {
+        match try_open_stream(rate, 2) {
+            Ok(s) => {
+                log::info!("AAudio opened {} Hz", rate);
+                return Ok((s, rate));
+            }
+            Err(e) => {
+                log::warn!("{e}");
+                last = e;
+            }
+        }
+    }
+    Err(last)
 }
 
 /// Replaces a dead stream with a fresh, paused one at the same sample rate.
@@ -448,11 +478,56 @@ fn stop_locked() {
 fn start_internal(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), String> {
     let _transition = TransitionGuard::new();
     teardown();
+    *LAST_ERROR.lock() = String::new();
     let result = open_and_spawn(path, offset_ms, mode);
+    if let Err(e) = &result {
+        *LAST_ERROR.lock() = e.clone();
+    }
     if result.is_err() {
         PLAYING.store(false, Ordering::SeqCst);
     }
     result
+}
+
+/// Converts a packet timestamp to milliseconds, using the track's time base when known.
+fn ts_to_ms(ts: u64, time_base: Option<TimeBase>, rate: usize) -> u64 {
+    match time_base {
+        Some(tb) => {
+            let t = tb.calc_time(ts);
+            t.seconds * 1000 + (t.frac * 1000.0) as u64
+        }
+        None => ts * 1000 / rate.max(1) as u64,
+    }
+}
+
+/// Finds the real length by adding up packet durations. Only reads the file, so it is quick.
+fn scan_duration_ms(path: &str) -> u64 {
+    let Ok(file) = File::open(path) else { return 0 };
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = Path::new(path).extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+    let Ok(probed) = get_probe().format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default()) else {
+        return 0;
+    };
+    let mut format = probed.format;
+    let Some(track) = format.default_track() else { return 0 };
+    let (track_id, time_base) = (track.id, track.codec_params.time_base);
+    let rate = track.codec_params.sample_rate.unwrap_or(44100) as usize;
+    let mut end_ts: u64 = 0;
+    for _ in 0..50_000_000u32 {
+        match format.next_packet() {
+            Ok(p) => {
+                if p.track_id() == track_id {
+                    end_ts = p.ts() + p.dur();
+                }
+            }
+            Err(_) => break,
+        }
+    }
+    let ms = ts_to_ms(end_ts, time_base, rate);
+    if ms <= 86_400_000 { ms } else { 0 }
 }
 
 struct Source {
@@ -462,6 +537,7 @@ struct Source {
     file_rate: usize,
     duration_ms: u64,
     start_ms: u64,
+    time_base: Option<TimeBase>,
 }
 
 fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
@@ -480,15 +556,17 @@ fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
     let mut format = probed.format;
     let track = format.default_track().ok_or("no default track")?;
     let track_id = track.id;
+    let time_base = track.codec_params.time_base;
 
     let file_rate = (track.codec_params.sample_rate.unwrap_or(44100) as usize).max(1);
     let total_frames = track.codec_params.n_frames.unwrap_or(0);
 
-    let duration_ms = if total_frames > 0 {
-        (total_frames * 1000) / file_rate as u64
-    } else {
-        0
+    // Only trust durations that are plausible for a music file (under 24 hours).
+    let duration_ms = match (total_frames * 1000).checked_div(file_rate as u64) {
+        Some(d) if total_frames > 0 && d > 0 && d <= 86_400_000 => d,
+        _ => 0,
     };
+    let duration_ms = if duration_ms == 0 { scan_duration_ms(path) } else { duration_ms };
     let mut decoder = get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|e| format!("decoder: {e}"))?;
@@ -517,7 +595,7 @@ fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
         }
     }
 
-    Ok(Source { format, decoder, track_id, file_rate, duration_ms, start_ms })
+    Ok(Source { format, decoder, track_id, file_rate, duration_ms, start_ms, time_base })
 }
 
 /// Gapless: keep the same output stream and carry straight on with the next
@@ -543,26 +621,18 @@ fn try_gapless(ctx: &mut DecodeCtx) -> bool {
     ctx.format = src.format;
     ctx.decoder = src.decoder;
     ctx.track_id = src.track_id;
+    ctx.time_base = src.time_base;
+    ctx.file_rate = src.file_rate;
     ctx.start_offset_ms = 0;
     true
 }
 
 fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), String> {
-    let Source { format, decoder, track_id, file_rate, duration_ms, start_ms } =
+    let Source { format, decoder, track_id, file_rate, duration_ms, start_ms, time_base } =
         open_source(path, offset_ms)?;
     DURATION_MS.store(duration_ms, Ordering::SeqCst);
 
-    let (stream, stream_rate) = match try_open_stream(file_rate as i32, 2) {
-        Ok(s) => {
-            log::info!("AAudio opened native rate {} Hz", file_rate);
-            (s, file_rate as i32)
-        }
-        Err(e1) => {
-            log::warn!("{e1}; falling back to 48000 Hz stereo");
-            let s = try_open_stream(48000, 2)?;
-            (s, 48000)
-        }
-    };
+    let (stream, stream_rate) = open_output(file_rate as i32)?;
 
     if mode == StartMode::Play {
         PLAYING.store(true, Ordering::SeqCst);
@@ -580,6 +650,8 @@ fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
         stream_rate,
         start_offset_ms: start_ms,
         gen,
+        time_base,
+        file_rate,
     };
 
     let spawned = thread::Builder::new()
@@ -758,6 +830,11 @@ fn to_output_rate(stereo: Vec<f32>, in_frames: usize, ratio: f64, resample_pos: 
     }
 }
 
+fn fail(msg: String) -> EndReason {
+    *LAST_ERROR.lock() = msg;
+    EndReason::DecodeFailed
+}
+
 fn decode_loop(
     ctx: &mut DecodeCtx,
     stream: &mut *mut AAudioStream,
@@ -820,21 +897,20 @@ fn decode_loop(
             Err(SymError::ResetRequired) => {
                 reset_streak += 1;
                 if reset_streak > 50 {
-                    log::error!("decoder reset loop");
-                    return EndReason::DecodeFailed;
+                    return fail("decoder keeps resetting".into());
                 }
                 ctx.decoder.reset();
                 continue;
             }
             Err(e) => {
-                log::error!("packet error: {e}");
-                return EndReason::DecodeFailed;
+                return fail(format!("read packet: {e}"));
             }
         };
 
         if packet.track_id() != ctx.track_id {
             continue;
         }
+        let packet_ts = packet.ts();
 
         let decoded = match ctx.decoder.decode(&packet) {
             Ok(d) => {
@@ -844,8 +920,7 @@ fn decode_loop(
             Err(SymError::DecodeError(_)) => {
                 decode_err_streak += 1;
                 if decode_err_streak > 500 {
-                    log::error!("too many consecutive decode errors");
-                    return EndReason::DecodeFailed;
+                    return fail("too many decode errors".into());
                 }
                 continue;
             }
@@ -858,8 +933,7 @@ fn decode_loop(
                 continue;
             }
             Err(e) => {
-                log::error!("decode error: {e}");
-                return EndReason::DecodeFailed;
+                return fail(format!("decode: {e}"));
             }
         };
 
@@ -959,7 +1033,7 @@ fn decode_loop(
             let w = written as usize;
             offset += w;
             played_frames += w as u64;
-            let pos_ms = (played_frames * 1000) / stream_rate as u64;
+            let pos_ms = ts_to_ms(packet_ts, ctx.time_base, ctx.file_rate);
             POSITION_MS.store(pos_ms, Ordering::Relaxed);
         }
     }
@@ -1285,5 +1359,19 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_getCurrentPath(
             }
         }
         std::ptr::null_mut()
+    })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_getLastError(
+    env: JNIEnv<'_>,
+    _class: JClass<'_>,
+) -> jstring {
+    guarded(std::ptr::null_mut(), || {
+        let msg = LAST_ERROR.lock().clone();
+        match env.new_string(msg) {
+            Ok(js) => js.into_raw(),
+            Err(_) => std::ptr::null_mut(),
+        }
     })
 }

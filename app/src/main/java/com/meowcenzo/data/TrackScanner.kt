@@ -264,7 +264,8 @@ fun readTrackMetadata(file: File): Track {
             ?: "Single"
         val mmrDuration = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
             ?.toLongOrNull() ?: 0L
-        val duration = if (mmrDuration > 0L) mmrDuration else parseHeaderDurationMs(file)
+        val duration = (if (mmrDuration > 0L) mmrDuration else parseHeaderDurationMs(file))
+            .takeIf { it in 1L..86_400_000L } ?: 0L
 
         Track(
             id = 0L,
@@ -295,7 +296,10 @@ fun readTrackMetadata(file: File): Track {
 /**
  * Reads exact duration directly from FLAC STREAMINFO or MP4/M4A/ALAC mvhd atom.
  */
-fun parseHeaderDurationMs(file: File): Long {
+fun parseHeaderDurationMs(file: File): Long =
+    rawHeaderDurationMs(file).takeIf { it in 1L..86_400_000L } ?: 0L
+
+private fun rawHeaderDurationMs(file: File): Long {
     val ext = file.extension.lowercase(Locale.US)
     return when (ext) {
         "flac" -> parseFlacDurationMs(file)
