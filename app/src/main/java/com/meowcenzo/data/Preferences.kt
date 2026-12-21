@@ -33,6 +33,31 @@ class Preferences(context: Context) {
         get() = prefs.getLong("last_position_ms", 0L)
         set(value) = prefs.edit().putLong("last_position_ms", value).apply()
 
+    var queuePaths: List<String>
+        get() = prefs.getString("queue_paths", "").orEmpty().split("\n").filter { it.isNotBlank() }
+        set(value) = prefs.edit().putString("queue_paths", value.joinToString("\n")).apply()
+
+    fun loadPlaylists(): Map<String, List<String>> {
+        val raw = prefs.getString("playlists_json", null)
+            ?: return loadPlaylist().map { it.path }
+                .let { if (it.isEmpty()) emptyMap() else mapOf("My Playlist" to it) }
+        return try {
+            val root = org.json.JSONObject(raw)
+            root.keys().asSequence().associateWith { name ->
+                val arr = root.getJSONArray(name)
+                List(arr.length()) { arr.getString(it) }
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    fun savePlaylists(lists: Map<String, List<String>>) {
+        val root = org.json.JSONObject()
+        lists.forEach { (name, paths) -> root.put(name, org.json.JSONArray(paths)) }
+        prefs.edit().putString("playlists_json", root.toString()).apply()
+    }
+
     var likedPaths: Set<String>
         get() = prefs.getStringSet("liked_paths", emptySet())?.toSet() ?: emptySet()
         set(value) = prefs.edit().putStringSet("liked_paths", value).apply()

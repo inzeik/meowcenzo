@@ -49,6 +49,39 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var searchQuery by mutableStateOf("")
     var showSearch by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
+    var showBrowse by mutableStateOf(false)
+    var playlists by mutableStateOf(prefs.loadPlaylists())
+        private set
+
+    private fun updatePlaylists(lists: Map<String, List<String>>) {
+        playlists = lists
+        prefs.savePlaylists(lists)
+    }
+
+    fun createPlaylist(name: String) {
+        val n = name.trim()
+        if (n.isNotEmpty() && n !in playlists) updatePlaylists(playlists + (n to emptyList()))
+    }
+
+    fun renamePlaylist(old: String, new: String): Boolean {
+        val n = new.trim()
+        if (n.isEmpty() || n in playlists) return false
+        updatePlaylists(playlists.entries.associate { (if (it.key == old) n else it.key) to it.value })
+        return true
+    }
+
+    fun deletePlaylist(name: String) = updatePlaylists(playlists - name)
+
+    fun addTo(name: String, path: String) {
+        val current = playlists[name] ?: return
+        if (path !in current) updatePlaylists(playlists + (name to current + path))
+        showToast("ADDED TO ${name.uppercase()}")
+    }
+
+    fun removeFrom(name: String, path: String) {
+        val current = playlists[name] ?: return
+        updatePlaylists(playlists + (name to current - path))
+    }
     var isScanning by mutableStateOf(false)
 
     var currentIndex by mutableIntStateOf(-1)
@@ -179,8 +212,27 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }.map { applyOverrides(it) }
             allTracks = tracks
             rebuildRecent()
+            restoreSession()
             isScanning = false
         }
+    }
+
+    /** Brings back the last queue, song and position, paused. */
+    private fun restoreSession() {
+        if (currentTrack != null || NativePlayer.isActive()) return
+        val path = prefs.lastTrackPath ?: return
+        val byPath = allTracks.associateBy { it.path }
+        val track = byPath[path] ?: return
+        val queue = prefs.queuePaths.mapNotNull { byPath[it] }
+            .takeIf { q -> q.any { it.path == path } } ?: allTracks
+
+        activeQueue = queue
+        NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
+        currentIndex = queue.indexOfFirst { it.path == path }
+        currentTrack = track
+        durationMs = track.durationMs
+        positionMs = prefs.lastPositionMs.coerceIn(0L, track.durationMs.coerceAtLeast(0L))
+        loadLyricsFor(path)
     }
 
     private fun rebuildRecent() {
@@ -375,22 +427,23 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun playTrackAt(index: Int, queue: List<Track>) {
+    fun playTrackAt(index: Int, queue: List<Track>, startMs: Long = 0L) {
         if (queue.isEmpty() || index !in queue.indices) return
         val track = queue[index]
 
         activeQueue = queue
         NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
-        val ok = NativePlayer.playIndex(index, 0L)
+        val ok = NativePlayer.playIndex(index, startMs)
         if (ok) {
             currentIndex = index
             currentTrack = track
             isPlaying = true
             isActive = true
-            positionMs = 0L
+            positionMs = startMs
             durationMs = track.durationMs
             prefs.lastTrackPath = track.path
-            prefs.lastPositionMs = 0L
+            prefs.lastPositionMs = startMs
+            prefs.queuePaths = queue.map { it.path }
             prefs.addRecent(track.path)
             rebuildRecent()
             loadLyricsFor(track.path)
@@ -409,7 +462,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             isPlaying = true
         } else if (activeQueue.isNotEmpty()) {
             val idx = if (currentIndex in activeQueue.indices) currentIndex else 0
-            playTrackAt(idx, activeQueue)
+            playTrackAt(idx, activeQueue, positionMs)
         } else if (filteredTracks.isNotEmpty()) {
             playTrackAt(0, filteredTracks)
         } else if (allTracks.isNotEmpty()) {
@@ -669,7 +722,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 isPlaying = playing
                 isActive = active
 
-                if (idx != currentIndex) {
+                if (active && idx != currentIndex) {
                     currentIndex = idx
                     val track = activeQueue.getOrNull(idx)
                         ?: NativePlayer.getCurrentPath()?.let { path ->
@@ -677,6 +730,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                         }
                     if (track != null) {
                         currentTrack = applyOverrides(track)
+                        prefs.lastTrackPath = track.path
                         prefs.addRecent(track.path)
                         rebuildRecent()
                         loadLyricsFor(track.path)
@@ -684,7 +738,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                     }
                 }
 
-                if (seekDragMs == null) {
+                if (active && seekDragMs == null) {
                     positionMs = pos
                 }
 

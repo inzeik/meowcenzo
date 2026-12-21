@@ -566,6 +566,14 @@ fun detectCodecInfo(file: File): String {
         }
     }
 
+    if (ext == "M4A" || ext == "ALAC" || ext == "MP4") {
+        readAlacInfo(file)?.let { (bits, rate) ->
+            bitsPerSample = bits
+            sampleRate = rate
+            codecTag = "ALAC"
+        }
+    }
+
     val parts = mutableListOf<String>()
     if (bitsPerSample > 0) parts.add("${bitsPerSample}BIT")
     if (sampleRate > 0) {

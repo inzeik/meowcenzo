@@ -109,7 +109,7 @@ fun PlayerControls(
                     scaleX = playScale
                     scaleY = playScale
                 }
-                .clip(CircleShape)
+                .clip(androidx.compose.ui.graphics.RectangleShape)
                 .background(Accent)
         ) {
             Box(contentAlignment = Alignment.Center) {
@@ -124,7 +124,7 @@ fun PlayerControls(
                     Icon(
                         imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = "PLAY_PAUSE",
-                        tint = Color.White,
+                        tint = com.meowcenzo.ui.theme.TextPrimary,
                         modifier = Modifier.size(36.dp)
                     )
                 }

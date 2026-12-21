@@ -1,14 +1,20 @@
 package com.meowcenzo.ui.theme
 
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
+
+private val Square = RoundedCornerShape(0.dp)
+private val SquareShapes = Shapes(Square, Square, Square, Square, Square)
 
 private val DarkColorScheme = darkColorScheme(
     primary = Accent,
-    onPrimary = BgBottom,
+    onPrimary = TextPrimary,
     secondary = Accent,
-    onSecondary = BgBottom,
+    onSecondary = TextPrimary,
     background = BgBottom,
     onBackground = TextPrimary,
     surface = SurfaceCard,
@@ -25,6 +31,7 @@ fun MeowcenzoTheme(
     MaterialTheme(
         colorScheme = DarkColorScheme,
         typography = Typography,
+        shapes = SquareShapes,
         content = content
     )
 }

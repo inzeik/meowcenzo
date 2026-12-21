@@ -143,13 +143,13 @@ fun MiniPlayer(
                 scaleX = pressScale
                 scaleY = pressScale
             }
-            .clip(RoundedCornerShape(2.dp))
+            .clip(RoundedCornerShape(0.dp))
             .background(
                 Brush.verticalGradient(
-                    listOf(Color(0xFF16161E), Color(0xFF0E0E13))
+                    listOf(Color(0xFF202020), Color(0xFF1A1A1A))
                 )
             )
-            .border(1.dp, Color(0xFF262633))
+            .border(1.dp, Color(0xFF333333))
             .pointerInput(Unit) {
                 detectVerticalDragGestures { change, dragAmount ->
                     change.consume()
@@ -176,7 +176,7 @@ fun MiniPlayer(
                 modifier = Modifier
                     .width(46.dp)
                     .height(3.dp)
-                    .background(Color(0xFF2A2A36))
+                    .background(Color(0xFF383838))
             )
             Box(
                 modifier = Modifier
@@ -202,7 +202,7 @@ fun MiniPlayer(
                     .size(44.dp)
                     .border(
                         1.dp,
-                        if (isPlaying) Accent.copy(alpha = 0.65f) else Color(0xFF2A2A36)
+                        if (isPlaying) Accent.copy(alpha = 0.65f) else Color(0xFF383838)
                     )
             ) {
                 AlbumArt(

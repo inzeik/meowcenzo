@@ -268,6 +268,10 @@ fun PlayerRoot(
             modifier = Modifier.fillMaxSize()
         )
 
+        if (viewModel.showBrowse) {
+            com.meowcenzo.ui.screens.BrowseScreen(viewModel)
+        }
+
         AnimatedVisibility(
             visible = viewModel.currentTrack != null && !viewModel.nowPlayingExpanded && !viewModel.showSettings,
             enter = slideInVertically(
@@ -329,10 +333,12 @@ fun PlayerRoot(
                 targetOffsetY = { it }
             ) + fadeOut() + scaleOut(targetScale = 0.96f)
         ) {
-            NowPlayingScreen(
-                viewModel = viewModel,
-                modifier = Modifier.fillMaxSize()
-            )
+            com.meowcenzo.ui.components.DragDownToClose(onClose = { viewModel.closeNowPlaying() }) {
+                NowPlayingScreen(
+                    viewModel = viewModel,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
         }
 
         AnimatedVisibility(

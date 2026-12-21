@@ -43,6 +43,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.SwapVert
+import androidx.compose.material.icons.outlined.GridView
+import androidx.compose.material.icons.outlined.Album
+import androidx.compose.material.icons.outlined.HighQuality
+import androidx.compose.material.icons.outlined.QueueMusic
+import androidx.compose.material.icons.outlined.MusicNote
+import androidx.compose.material.icons.outlined.FavoriteBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -84,6 +91,7 @@ import com.meowcenzo.ui.theme.SurfaceHighlight
 import com.meowcenzo.ui.theme.TextMuted
 import com.meowcenzo.ui.theme.TextPrimary
 import com.meowcenzo.ui.theme.TextSecondary
+import com.meowcenzo.ui.theme.BgBottom
 import com.meowcenzo.viewmodel.PlayerViewModel
 import java.util.Locale
 
@@ -104,7 +112,7 @@ fun LibraryScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF08080A))
+            .background(Color(0xFF171717))
     ) {
         Column(
             modifier = Modifier
@@ -219,7 +227,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(SurfaceCard)
-                            .border(1.dp, Color(0xFF202028))
+                            .border(1.dp, Color(0xFF303030))
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
                         Text(
@@ -261,24 +269,27 @@ fun LibraryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SurfaceCard)
-                    .border(1.dp, Color(0xFF202028))
+                    .border(1.dp, Color(0xFF303030))
                     .padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 SegmentedTab(
                     title = "SONGS·${viewModel.allTracks.size}",
+                    icon = Icons.Outlined.MusicNote,
                     selected = viewModel.selectedTab == 0,
                     onClick = { viewModel.selectedTab = 0 },
                     modifier = Modifier.weight(1f)
                 )
                 SegmentedTab(
-                    title = "LIST·${playlist.size}",
+                    title = "LISTS·${viewModel.playlists.size}",
+                    icon = Icons.Outlined.QueueMusic,
                     selected = viewModel.selectedTab == 1,
                     onClick = { viewModel.selectedTab = 1 },
                     modifier = Modifier.weight(1f)
                 )
                 SegmentedTab(
                     title = "FAVS·${favorites.size}",
+                    icon = Icons.Outlined.FavoriteBorder,
                     selected = viewModel.selectedTab == 2,
                     onClick = { viewModel.selectedTab = 2 },
                     modifier = Modifier.weight(1f)
@@ -309,7 +320,7 @@ fun LibraryScreen(
                             shape = RoundedCornerShape(0.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Accent,
-                                unfocusedBorderColor = Color(0xFF252530),
+                                unfocusedBorderColor = Color(0xFF333333),
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary,
                                 cursorColor = Accent,
@@ -320,66 +331,13 @@ fun LibraryScreen(
                     }
 
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(0.dp),
-                            color = SurfaceElevated,
-                            modifier = Modifier
-                                .border(1.dp, Color(0xFF282834))
-                                .clickable { viewModel.cycleSortMode() }
-                        ) {
-                            Text(
-                                text = "SORT: ${viewModel.sortLabel}",
-                                color = TextPrimary,
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
-                        }
-
-                        Surface(
-                            shape = RoundedCornerShape(0.dp),
-                            color = SurfaceElevated,
-                            modifier = Modifier
-                                .border(1.dp, Color(0xFF282834))
-                                .clickable { viewModel.cycleViewMode() }
-                        ) {
-                            Text(
-                                text = "VIEW: ${viewModel.viewLabel}",
-                                color = Accent,
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
-                        }
-
-                        Spacer(Modifier.weight(1f))
-
-                        Surface(
-                            shape = RoundedCornerShape(0.dp),
-                            color = if (viewModel.losslessOnly) Accent else SurfaceElevated,
-                            modifier = Modifier
-                                .border(1.dp, if (viewModel.losslessOnly) Accent else Color(0xFF282834))
-                                .clickable { viewModel.toggleLosslessOnly() }
-                        ) {
-                            Text(
-                                text = "LOSSLESS",
-                                color = if (viewModel.losslessOnly) Color.White else TextSecondary,
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
-                            )
-                        }
+                        ToolButton(Icons.Outlined.SwapVert, viewModel.sortLabel, false, Modifier.weight(1f)) { viewModel.cycleSortMode() }
+                        ToolButton(Icons.Outlined.GridView, viewModel.viewLabel, false, Modifier.weight(1f)) { viewModel.cycleViewMode() }
+                        ToolButton(Icons.Outlined.Album, "BROWSE", false, Modifier.weight(1f)) { viewModel.showBrowse = true }
+                        ToolButton(Icons.Outlined.HighQuality, "LOSSLESS", viewModel.losslessOnly, Modifier.weight(1f)) { viewModel.toggleLosslessOnly() }
                     }
                 }
             }
@@ -404,6 +362,7 @@ fun LibraryScreen(
                     }
 
                     when {
+                        tab == 1 -> PlaylistsPane(viewModel)
                         tab == 0 && !hasPermission -> {
                             EmptyStateSquare(
                                 title = "AUDIO ACCESS REQUIRED",
@@ -705,37 +664,32 @@ private fun RecentCard(
 @Composable
 private fun SegmentedTab(
     title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val bg by animateColorAsState(
-        targetValue = if (selected) Accent else Color.Transparent,
-        animationSpec = tween(200),
-        label = "segBg"
-    )
-    val contentColor by animateColorAsState(
-        targetValue = if (selected) Color.White else TextSecondary,
-        animationSpec = tween(200),
-        label = "segText"
-    )
+    ToolButton(icon, title, selected, modifier, onClick)
+}
 
-    Box(
-        modifier = modifier
-            .background(bg)
+@Composable
+private fun ToolButton(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val color = TextPrimary
+    Column(
+        modifier
+            .background(if (selected) Accent else SurfaceElevated)
             .clickable(onClick = onClick)
-            .padding(vertical = 8.dp),
-        contentAlignment = Alignment.Center
+            .padding(vertical = 7.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(
-            text = title,
-            color = contentColor,
-            fontSize = 10.sp,
-            fontFamily = FontFamily.Monospace,
-            fontWeight = FontWeight.Bold,
-            letterSpacing = 0.6.sp,
-            maxLines = 1
-        )
+        Icon(icon, contentDescription = null, tint = color, modifier = Modifier.size(20.dp))
+        Text(label, color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1)
     }
 }
 
@@ -792,7 +746,7 @@ private fun EmptyStateSquare(
                 shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Accent,
-                    contentColor = Color.White
+                    contentColor = com.meowcenzo.ui.theme.TextPrimary
                 )
             ) {
                 Text(

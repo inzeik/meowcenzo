@@ -139,7 +139,7 @@ fun EditMetadataDialog(
                             shape = RoundedCornerShape(0.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Accent,
-                                contentColor = Color.White
+                                contentColor = com.meowcenzo.ui.theme.TextPrimary
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -184,7 +184,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF2A2A36),
+                        unfocusedBorderColor = Color(0xFF383838),
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -201,7 +201,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF2A2A36),
+                        unfocusedBorderColor = Color(0xFF383838),
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -218,7 +218,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF2A2A36),
+                        unfocusedBorderColor = Color(0xFF383838),
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -273,7 +273,7 @@ fun EditMetadataDialog(
                             shape = RoundedCornerShape(0.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Accent,
-                                contentColor = Color.White
+                                contentColor = com.meowcenzo.ui.theme.TextPrimary
                             )
                         ) {
                             Text(

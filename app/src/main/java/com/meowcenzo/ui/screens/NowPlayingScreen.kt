@@ -44,7 +44,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PlaylistAdd
 import androidx.compose.material.icons.outlined.QueueMusic
@@ -124,6 +126,10 @@ fun NowPlayingScreen(
     var isSeeking by remember { mutableStateOf(false) }
     var showSeekRedDot by remember { mutableStateOf(false) }
     var editingTrack by remember { mutableStateOf<Track?>(null) }
+    var addingTrack by remember { mutableStateOf<com.meowcenzo.data.Track?>(null) }
+    var showSleep by remember { mutableStateOf(false) }
+    addingTrack?.let { AddToPlaylistDialog(viewModel, it) { addingTrack = null } }
+    if (showSleep) SleepTimerDialog(viewModel) { showSleep = false }
     var showFullLyrics by remember { mutableStateOf(false) }
 
     val parsedLyrics: ParsedLyrics? = viewModel.parsedLyrics
@@ -145,7 +151,7 @@ fun NowPlayingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF08080A))
+            .background(Color(0xFF171717))
     ) {
         Column(
             modifier = Modifier
@@ -156,7 +162,8 @@ fun NowPlayingScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(350.dp)
+                    .statusBarsPadding()
+                    .aspectRatio(1f)
             ) {
                 AlbumArt(
                     path = track?.path,
@@ -164,7 +171,8 @@ fun NowPlayingScreen(
                     modifier = Modifier.fillMaxSize(),
                     cornerRadius = 0.dp,
                     iconSize = 120.dp,
-                    largeGradient = true
+                    largeGradient = true,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Fit
                 )
 
                 Box(
@@ -207,7 +215,7 @@ fun NowPlayingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF0C0C10))
+                    .background(Color(0xFF191919))
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
@@ -305,7 +313,7 @@ fun NowPlayingScreen(
                             }
                         ) {
                             Text(
-                                text = "LIST·${viewModel.playlistCount}",
+                                text = "LISTS·${viewModel.playlists.size}",
                                 color = Color.Black,
                                 fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace,
@@ -355,7 +363,7 @@ fun NowPlayingScreen(
                             )
                         }
                         IconButton(
-                            onClick = { viewModel.addToPlaylist(track) },
+                            onClick = { addingTrack = track },
                             modifier = Modifier.size(34.dp)
                         ) {
                             Icon(
@@ -366,17 +374,14 @@ fun NowPlayingScreen(
                             )
                         }
                         IconButton(
-                            onClick = { viewModel.cyclePlaybackSpeed() },
+                            onClick = { showSleep = true },
                             modifier = Modifier.size(34.dp)
                         ) {
-                            Text(
-                                text = "${viewModel.playbackSpeed}X",
-                                color = Accent,
-                                fontSize = 9.sp,
-                                fontFamily = FontFamily.Monospace,
-                                fontWeight = FontWeight.Bold,
-                                maxLines = 1,
-                                softWrap = false
+                            Icon(
+                                imageVector = Icons.Outlined.Bedtime,
+                                contentDescription = "SLEEP TIMER",
+                                tint = if (viewModel.isSleepTimerActive) Accent else Color(0xFFF1F1F1),
+                                modifier = Modifier.size(20.dp)
                             )
                         }
                         IconButton(
@@ -474,7 +479,7 @@ fun NowPlayingScreen(
                     tonalElevation = 0.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color(0xFF202028))
+                        .border(1.dp, Color(0xFF303030))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -733,7 +738,7 @@ private fun FullLyricsOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF08080A))
+            .background(Color(0xFF171717))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -769,7 +774,7 @@ private fun FullLyricsOverlay(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .border(1.dp, Color(0xFF2A2A36))
+                    .border(1.dp, Color(0xFF383838))
                     .clickable(onClick = onClose)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             )
@@ -828,18 +833,18 @@ private fun SeekLaserRedDot(
                 modifier = Modifier
                     .size(28.dp)
                     .alpha(ringAlpha)
-                    .border(1.5.dp, Accent, CircleShape)
+                    .border(1.5.dp, Accent, androidx.compose.ui.graphics.RectangleShape)
             )
             Box(
                 modifier = Modifier
                     .size(26.dp)
-                    .background(Accent.copy(alpha = 0.22f), CircleShape)
+                    .background(Accent.copy(alpha = 0.22f), androidx.compose.ui.graphics.RectangleShape)
             )
             Box(
                 modifier = Modifier
                     .size(if (isDragging) 15.dp else 13.dp)
-                    .border(2.dp, Color.White.copy(alpha = 0.85f), CircleShape)
-                    .background(Accent, CircleShape)
+                    .border(2.dp, Color.White.copy(alpha = 0.85f), androidx.compose.ui.graphics.RectangleShape)
+                    .background(Accent, androidx.compose.ui.graphics.RectangleShape)
             )
         }
 
@@ -894,7 +899,7 @@ private fun SharpCodecBadge(
                 modifier = Modifier
                     .size(4.5.dp)
                     .alpha(dotAlpha)
-                    .background(Accent, CircleShape)
+                    .background(Accent, androidx.compose.ui.graphics.RectangleShape)
             )
             Text(
                 text = codecText,

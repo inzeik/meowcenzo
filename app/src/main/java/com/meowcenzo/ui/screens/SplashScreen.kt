@@ -36,7 +36,7 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     onFinished: () -> Unit
 ) {
-    val bg = Color(0xFF08080A)
+    val bg = Color(0xFF171717)
     val amber = Color(0xFFFFB340)
     val coral = Color(0xFFFF453A)
     val crimson = Color(0xFFD7002B)
@@ -138,7 +138,7 @@ fun SplashScreen(
                             ),
                             topLeft = Offset(left, top),
                             size = Size(bw * s, barH),
-                            cornerRadius = CornerRadius((bw / 2f) * s, (bw / 2f) * s)
+                            cornerRadius = CornerRadius.Zero
                         )
                     }
                 }
