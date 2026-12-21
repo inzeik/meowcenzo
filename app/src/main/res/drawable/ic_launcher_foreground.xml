@@ -5,15 +5,42 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Concept 6: Modern Geometric Play Ribbon Emblem -->
-    <!-- Left Wing -->
-    <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M 31,32 C 29.5,32 28.8,33.5 29.6,34.7 L 43.2,52.8 C 43.8,53.5 43.8,54.5 43.2,55.2 L 29.6,73.3 C 28.8,74.5 29.5,76 31,76 L 43.5,76 C 44.5,76 45.4,75.4 46,74.6 L 58.5,55.4 C 59.1,54.5 59.1,53.5 58.5,52.6 L 46,33.4 C 45.4,32.6 44.5,32 43.5,32 Z" />
+    <!-- Concept 5: Center Play Chevron with 4 Radial Burst Rays -->
 
-    <!-- Right Play Arrow -->
+    <!-- Central Play Chevron -->
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M 77,32 C 78.5,32 79.2,33.5 78.4,34.7 L 64.8,52.8 C 64.2,53.5 64.2,54.5 64.8,55.2 L 78.4,73.3 C 79.2,74.5 78.5,76 77,76 L 64.5,76 C 63.5,76 62.6,75.4 62,74.6 L 49.5,55.4 C 48.9,54.5 48.9,53.5 49.5,52.6 L 62,33.4 C 62.6,32.6 63.5,32 64.5,32 Z" />
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="7"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M45,36 L61,54 L45,72" />
+
+    <!-- Top-Left Radial Ray -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M33,31 L41,39" />
+
+    <!-- Top-Right Radial Ray -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M75,31 L67,39" />
+
+    <!-- Bottom-Right Radial Ray -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M75,77 L67,69" />
+
+    <!-- Bottom-Left Radial Ray -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M33,77 L41,69" />
 
 </vector>
