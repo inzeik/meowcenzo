@@ -1,3 +1,12 @@
+# Exclude Makefiles, DTrace, and build scripts from GitHub language stats
+*Makefile* linguist-detectable=false
+*.mk linguist-detectable=false
+**/*.mk linguist-detectable=false
+**/*.dtrace linguist-detectable=false
+**/*.d linguist-detectable=false
+
+# Primary codebase languages
 rust-core/**/*.rs linguist-language=Rust
 rust-core/Cargo.toml linguist-language=Rust
 rust-core/Cargo.lock linguist-language=Rust
+app/src/**/*.kt linguist-language=Kotlin
