@@ -26,6 +26,7 @@ graph TD
     RC -->|Low-Latency PCM| AO[Android AAudio Driver]
     
     LE[LyricsExtractor] -->|ID3 USLT / MP4 ©lyr / LRC| VM
+    AI[AlacInfo] -->|ALAC Magic Cookie Box Inspection| VM
     PS[PlaybackService] -->|MediaSession & Notif| MS[Android Media System]
 ```
 
@@ -33,25 +34,30 @@ graph TD
 
 ## ✨ Core Features & Capabilities
 
-### 1. 🎵 Lossless Hi-Fi Audio Engine
+### 1. 🎵 Lossless Hi-Fi Audio & Deep ALAC Inspection
 - **Formats Supported**: FLAC, ALAC, WAV, AIFF (Lossless 24-bit / 96kHz) + M4A, AAC, MP3, OGG, OPUS.
-- **Decoding**: Powered by the Rust **Symphonia** audio decoding pipeline for lightning-fast scanning and zero CPU overhead.
-- **Output**: Direct hardware acceleration via Android **AAudio** low-latency driver.
+- **ALAC Magic Cookie Box Inspector**: Reads the 36/60-byte ALAC magic cookie box inside MP4 containers to extract true bit depth (e.g. 24-bit) and sample rate (e.g. 96kHz).
+- **Decoding & Output**: Powered by the Rust **Symphonia** decoder and hardware-accelerated **Android AAudio** driver for zero CPU overhead and low-latency playback.
 
 ### 2. 📜 Real-Time Synchronized & Embedded Lyrics
 - **Automatic Extraction**: Reads embedded lyrics directly from audio files (ID3v2 `USLT`/`SYLT` frames, Vorbis comment `LYRICS=`, MP4 `©lyr` atoms) and sidecar `.lrc` / `.txt` files.
 - **Auto-Sync & Highlighting**: Synchronized LRC lines (`[mm:ss.xx]`) automatically highlight the active line in glowing Accent color and auto-scroll as the track progresses.
 - **Interactive Seek**: Tap any lyric line to instantly jump playback to that timestamp.
 
-### 3. 🎨 OLED Cyberpunk UI / UX Design
-- **Aesthetics**: Premium OLED dark theme (`#070709` background, `#121216` card surfaces, and vibrant crimson accent `#FF2A4D`).
-- **Layouts**: Seamless toggle between List and Grid views with locked **1:1 square aspect ratio** album art covers.
-- **Visualizers**: Real-time reactive equalizer spectrum bars and precision seekbar with laser red dot interaction.
+### 3. 📂 Storage Folder Browser & Playlists Management
+- **Folder Browser (`BrowseScreen`)**: Navigate your device folders and local storage directories directly from within the app.
+- **Multiple Playlists (`PlaylistsPane`)**: Create, manage, and organize custom playlists with ease.
+- **Drag-Down Gesture (`DragDownToClose`)**: Smooth drag-down gesture to dismiss the Now Playing screen effortlessly.
 
-### 4. ⚡ Deep System Integration
+### 4. 🎨 Warm Dark UI / Custom Design System
+- **Aesthetics**: Warm vintage dark theme (`#100E0E` background, `#1A1616` card surfaces, and `#D5333B` Accent Crimson).
+- **Typography & Shapes**: Square Material 3 shape theme with custom Poppins typography.
+- **Layouts & Visualizers**: Seamless toggle between List and Grid views with locked **1:1 square aspect ratio** album art covers, reactive equalizer spectrum bars, and precision seekbar.
+
+### 5. ⚡ Deep System Integration
 - **Foreground Service**: Persistent playback control with `MediaSession` integration and rich media notifications.
 - **File Manager Integration**: Open and stream audio files directly from any Android file manager via standard `ACTION_VIEW` intents.
-- **Customization**: Sleep timer, metadata editor, recent execution history, and custom accent theme palette selector (Crimson, Cyan, Lime, Violet).
+- **Customization**: Sleep timer, metadata editor, recent execution history, and custom accent theme palette selector.
 
 ---
 
@@ -59,13 +65,14 @@ graph TD
 
 | Element | Hex Code | Usage |
 | :--- | :--- | :--- |
-| **Background Top** | `#0A0A0D` | Base canvas gradient start |
-| **Background Bottom** | `#070709` | Deep OLED backdrop |
-| **Surface Card** | `#121216` | Tech container cards |
-| **Border Color** | `14FFFFFF` | Crisp futuristic borders |
-| **Accent Crimson** | `#FF2A4D` | Active state, progress, & brand highlight |
-| **Text Primary** | `#F5F5F7` | High-legibility headers & track titles |
-| **Text Secondary** | `#9A9AA6` | Subtitles, artists, & albums |
+| **Background Top** | `#161212` | Canvas gradient top |
+| **Background Bottom** | `#100E0E` | Deep warm backdrop |
+| **Surface Card** | `#1A1616` | Tech container cards |
+| **Surface Elevated** | `#231D1D` | Elevated chips & buttons |
+| **Accent Crimson** | `#D5333B` | Active state & brand highlight |
+| **Text Primary** | `#F3E9D5` | High-legibility headers & titles |
+| **Text Secondary** | `#B9AC98` | Subtitles & artist names |
+| **Text Muted** | `#7A6F66` | Timestamps & inactive labels |
 
 ---
 
