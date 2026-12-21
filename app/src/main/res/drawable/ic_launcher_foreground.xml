@@ -5,42 +5,50 @@
     android:viewportWidth="108"
     android:viewportHeight="108">
 
-    <!-- Concept 5: Center Play Chevron with 4 Radial Burst Rays -->
+    <!-- Concept 5: Exact Displaced Play Chevron + Orthogonal Burst Rays -->
 
-    <!-- Central Play Chevron -->
+    <!-- Upper Chevron Leg -->
     <path
         android:strokeColor="#FFFFFF"
-        android:strokeWidth="7"
+        android:strokeWidth="6.5"
         android:strokeLineCap="round"
         android:strokeLineJoin="round"
-        android:pathData="M45,36 L61,54 L45,72" />
+        android:pathData="M38,34 L52,48" />
 
-    <!-- Top-Left Radial Ray -->
+    <!-- Lower Displaced Chevron Leg -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="6.5"
         android:strokeLineCap="round"
-        android:pathData="M33,31 L41,39" />
+        android:strokeLineJoin="round"
+        android:pathData="M38,74 L52,60" />
 
-    <!-- Top-Right Radial Ray -->
+    <!-- Top Vertical Ray -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="6.5"
         android:strokeLineCap="round"
-        android:pathData="M75,31 L67,39" />
+        android:pathData="M54,26 L54,36" />
 
-    <!-- Bottom-Right Radial Ray -->
+    <!-- Bottom Vertical Ray -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="6.5"
         android:strokeLineCap="round"
-        android:pathData="M75,77 L67,69" />
+        android:pathData="M54,82 L54,72" />
 
-    <!-- Bottom-Left Radial Ray -->
+    <!-- Right Horizontal Ray -->
     <path
         android:strokeColor="#FFFFFF"
         android:strokeWidth="6.5"
         android:strokeLineCap="round"
-        android:pathData="M33,77 L41,69" />
+        android:pathData="M68,54 L80,54" />
+
+    <!-- Left Horizontal Ray -->
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="6.5"
+        android:strokeLineCap="round"
+        android:pathData="M28,54 L36,54" />
 
 </vector>
