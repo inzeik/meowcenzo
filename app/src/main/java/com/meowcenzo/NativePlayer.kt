@@ -6,6 +6,18 @@ object NativePlayer {
     }
 
     external fun init()
+
+    @Volatile
+    private var initialized = false
+
+    /** Safe to call from every Activity.onCreate (it is re-created on rotation, theme change, ...). */
+    @Synchronized
+    fun ensureInit() {
+        if (!initialized) {
+            this.init()
+            initialized = true
+        }
+    }
     external fun setPlaylist(playlist: String): Boolean
     external fun playIndex(index: Int, offsetMs: Long): Boolean
     external fun playFile(path: String): Boolean

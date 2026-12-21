@@ -457,6 +457,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (isPlaying) {
             NativePlayer.pause()
             isPlaying = false
+            prefs.lastPositionMs = positionMs
         } else if (isActive) {
             NativePlayer.resume()
             isPlaying = true
@@ -712,62 +713,74 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun startPolling() {
         scope.launch {
+            var lastPositionSavedAt = 0L
             while (true) {
-                val playing = NativePlayer.isPlaying()
-                val active = NativePlayer.isActive()
-                val idx = NativePlayer.getCurrentIndex()
-                val pos = NativePlayer.getPositionMs()
-                val dur = NativePlayer.getDurationMs()
+                try {
+                    val playing = NativePlayer.isPlaying()
+                    val active = NativePlayer.isActive()
+                    val idx = NativePlayer.getCurrentIndex()
+                    val pos = NativePlayer.getPositionMs()
+                    val dur = NativePlayer.getDurationMs()
 
-                isPlaying = playing
-                isActive = active
+                    isPlaying = playing
+                    isActive = active
 
-                if (active && idx != currentIndex) {
-                    currentIndex = idx
-                    val track = activeQueue.getOrNull(idx)
-                        ?: NativePlayer.getCurrentPath()?.let { path ->
-                            activeQueue.find { it.path == path } ?: allTracks.find { it.path == path }
+                    if (active && idx != currentIndex) {
+                        currentIndex = idx
+                        val track = activeQueue.getOrNull(idx)
+                            ?: NativePlayer.getCurrentPath()?.let { path ->
+                                activeQueue.find { it.path == path } ?: allTracks.find { it.path == path }
+                            }
+                        if (track != null) {
+                            currentTrack = applyOverrides(track)
+                            prefs.lastTrackPath = track.path
+                            prefs.addRecent(track.path)
+                            rebuildRecent()
+                            loadLyricsFor(track.path)
+                            updatePlaybackService(track)
                         }
-                    if (track != null) {
-                        currentTrack = applyOverrides(track)
-                        prefs.lastTrackPath = track.path
-                        prefs.addRecent(track.path)
-                        rebuildRecent()
-                        loadLyricsFor(track.path)
-                        updatePlaybackService(track)
                     }
-                }
 
-                if (active && seekDragMs == null) {
-                    positionMs = pos
-                }
-
-                val resolvedDuration = when {
-                    dur > 0L -> dur
-                    (currentTrack?.durationMs ?: 0L) > 0L -> currentTrack!!.durationMs
-                    else -> 0L
-                }
-                durationMs = resolvedDuration
-
-                if (dur > 0L && currentTrack != null && currentTrack!!.durationMs != dur) {
-                    syncTrackDuration(currentTrack!!.path, dur)
-                }
-
-                if (isSleepTimerActive) {
-                    val remaining = ((sleepEndTimeMs - System.currentTimeMillis()) / 1000L).toInt()
-                    if (remaining <= 0) {
-                        stop()
-                        cancelSleepTimer()
-                        showToast("SLEEP TIMER ENDED")
-                    } else {
-                        sleepRemainingSec = remaining
+                    if (active && seekDragMs == null) {
+                        positionMs = pos
                     }
-                }
 
-                if (playing) {
-                    prefs.lastPositionMs = pos
-                }
+                    val resolvedDuration = when {
+                        dur > 0L -> dur
+                        (currentTrack?.durationMs ?: 0L) > 0L -> currentTrack!!.durationMs
+                        else -> 0L
+                    }
+                    durationMs = resolvedDuration
 
+                    if (dur > 0L && currentTrack != null && currentTrack!!.durationMs != dur) {
+                        syncTrackDuration(currentTrack!!.path, dur)
+                    }
+
+                    if (isSleepTimerActive) {
+                        val remaining = ((sleepEndTimeMs - System.currentTimeMillis()) / 1000L).toInt()
+                        if (remaining <= 0) {
+                            stop()
+                            cancelSleepTimer()
+                            showToast("SLEEP TIMER ENDED")
+                        } else {
+                            sleepRemainingSec = remaining
+                        }
+                    }
+
+                    if (playing) {
+                        val now = System.currentTimeMillis()
+                        if (now - lastPositionSavedAt >= 5000L) {
+                            lastPositionSavedAt = now
+                            prefs.lastPositionMs = pos
+                        }
+                    }
+
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // A bad frame of state must never take the whole app down.
+                    android.util.Log.e("PlayerViewModel", "poll iteration failed", e)
+                }
                 delay(250)
             }
         }
@@ -781,10 +794,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             putExtra(PlaybackService.EXTRA_ARTIST, track.artist.uppercase())
             putExtra(PlaybackService.EXTRA_DURATION, track.durationMs)
         }
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            app.startForegroundService(intent)
-        } else {
-            app.startService(intent)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                app.startForegroundService(intent)
+            } else {
+                app.startService(intent)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("PlayerViewModel", "could not start playback service", e)
         }
     }
 
@@ -796,7 +813,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             putExtra(PlaybackService.EXTRA_ARTIST, track.artist.uppercase())
             putExtra(PlaybackService.EXTRA_DURATION, track.durationMs)
         }
-        app.startService(intent)
+        // From the background (screen off, track auto-advanced) a plain startService()
+        // throws IllegalStateException on Android 8+ unless the foreground service is
+        // already running. That used to crash the app at the end of a song.
+        try {
+            app.startService(intent)
+        } catch (e: Exception) {
+            android.util.Log.w("PlayerViewModel", "service update skipped", e)
+        }
     }
 
     override fun onCleared() {

@@ -91,7 +91,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        NativePlayer.init()
+        NativePlayer.ensureInit()
 
         val prefs = Preferences(applicationContext)
         if (prefs.onboardingCompleted && hasAudioPermission()) {

@@ -129,21 +129,27 @@ class PlaybackService : Service() {
             else -> {
                 startForegroundCompat()
                 updateNotification()
+                startPolling()
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     private fun startForegroundCompat() {
-        val notif = buildNotification()
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            startForeground(
-                NOTIFICATION_ID,
-                notif,
-                ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
-            )
-        } else {
-            startForeground(NOTIFICATION_ID, notif)
+        try {
+            val notif = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                startForeground(
+                    NOTIFICATION_ID,
+                    notif,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK
+                )
+            } else {
+                startForeground(NOTIFICATION_ID, notif)
+            }
+        } catch (e: Exception) {
+            // e.g. ForegroundServiceStartNotAllowedException when restarted from the background.
+            android.util.Log.e("PlaybackService", "startForeground failed", e)
         }
     }
 
@@ -152,12 +158,22 @@ class PlaybackService : Service() {
         pollJob = scope.launch {
             var lastPath: String? = null
             var lastPlaying: Boolean? = null
+            var idleTicks = 0
             while (isActive) {
                 val active = NativePlayer.isActive()
                 if (!active && !NativePlayer.isPlaying()) {
-                    stopPlaybackService()
-                    break
+                    // A track change / seek briefly looks "idle". Only give up
+                    // the foreground service after ~2s of continuous silence,
+                    // otherwise Android may kill the app in the background.
+                    idleTicks++
+                    if (idleTicks >= 4) {
+                        stopPlaybackService()
+                        break
+                    }
+                    delay(500.milliseconds)
+                    continue
                 }
+                idleTicks = 0
                 val path = NativePlayer.getCurrentPath()
                 val playing = NativePlayer.isPlaying()
                 if ((path != lastPath) || (playing != lastPlaying)) {
