@@ -12,6 +12,27 @@
 
 </div>
 
+## Screenshots
+
+<table>
+  <tr>
+    <td align="center"><b>Now Playing</b><br/><img src="./screenshots/Now_Playing_Screen.jpg" width="300" /></td>
+    <td align="center"><b>Synced Lyrics & Queue</b><br/><img src="./screenshots/Now_Playing_Lyrics.jpg" width="300" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Library & Hi-Res Stream</b><br/><img src="./screenshots/Library_Screen.jpg" width="300" /></td>
+    <td align="center"><b>Playlists</b><br/><img src="./screenshots/Library_Playlist.jpg" width="300" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Favorites</b><br/><img src="./screenshots/Library_Favs.jpg" width="300" /></td>
+    <td align="center"><b>Playback & 10-Band EQ</b><br/><img src="./screenshots/Settings_Playback.jpg" width="300" /></td>
+  </tr>
+  <tr>
+    <td align="center"><b>Appearance & Mini-Player</b><br/><img src="./screenshots/Settings_Appearance.jpg" width="300" /></td>
+    <td align="center"><b>Debug // Logs</b><br/><img src="./screenshots/Debug_Log.jpg" width="300" /></td>
+  </tr>
+</table>
+
 ---
 
 ## ✨ Core Features & Capabilities
