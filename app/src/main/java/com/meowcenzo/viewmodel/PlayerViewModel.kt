@@ -50,6 +50,80 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showSearch by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
     var showBrowse by mutableStateOf(false)
+    var showQueue by mutableStateOf(false)
+    var showEqualizer by mutableStateOf(false)
+
+    // Appearance
+    var dynamicColor by mutableStateOf(prefs.flag("dynamic_color", true))
+        private set
+    var miniStyle by mutableStateOf(prefs.text("mini_style", "CARD"))
+        private set
+    var miniArtwork by mutableStateOf(prefs.flag("mini_art", true))
+        private set
+    var miniBar by mutableStateOf(prefs.text("mini_bar", "SLIDER"))
+        private set
+    var miniPrevious by mutableStateOf(prefs.flag("mini_previous", false))
+        private set
+
+    fun toggleDynamicColor() { dynamicColor = !dynamicColor; prefs.put("dynamic_color", dynamicColor) }
+    fun cycleMiniStyle() {
+        miniStyle = when (miniStyle) { "CARD" -> "BAR"; "BAR" -> "MINIMAL"; else -> "CARD" }
+        prefs.put("mini_style", miniStyle)
+    }
+    fun toggleMiniArtwork() { miniArtwork = !miniArtwork; prefs.put("mini_art", miniArtwork) }
+    fun cycleMiniBar() {
+        miniBar = when (miniBar) { "SLIDER" -> "LINE"; "LINE" -> "OFF"; else -> "SLIDER" }
+        prefs.put("mini_bar", miniBar)
+    }
+    fun toggleMiniPrevious() { miniPrevious = !miniPrevious; prefs.put("mini_previous", miniPrevious) }
+
+    // Equaliser
+    var eqEnabled by mutableStateOf(prefs.flag("eq_on", false))
+        private set
+    var eqGains by mutableStateOf(
+        prefs.text("eq_gains", "").split(",").mapNotNull { it.toFloatOrNull() }
+            .takeIf { it.size == 10 } ?: List(10) { 0f }
+    )
+        private set
+
+    fun setEqualizer(enabled: Boolean = eqEnabled, gains: List<Float> = eqGains) {
+        eqEnabled = enabled
+        eqGains = gains
+        prefs.put("eq_on", enabled)
+        prefs.put("eq_gains", gains.joinToString(","))
+        applyEqualizer()
+    }
+
+    private fun applyEqualizer() {
+        // Fails only if the native library has not been rebuilt yet.
+        runCatching { NativePlayer.setEqualizer(eqEnabled, eqGains.joinToString(",")) }
+            .onFailure { showToast("REBUILD THE AUDIO ENGINE") }
+    }
+
+    // Queue
+    private fun updateQueue(queue: List<Track>) {
+        activeQueue = queue
+        NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
+        currentIndex = queue.indexOfFirst { it.path == currentTrack?.path }
+        prefs.queuePaths = queue.map { it.path }
+    }
+
+    fun moveInQueue(from: Int, to: Int) {
+        if (from !in activeQueue.indices || to !in activeQueue.indices) return
+        updateQueue(activeQueue.toMutableList().apply { add(to, removeAt(from)) })
+    }
+
+    fun removeFromQueue(track: Track) {
+        if (track.path != currentTrack?.path) updateQueue(activeQueue.filter { it.path != track.path })
+    }
+
+    fun playNext(track: Track) {
+        if (track.path == currentTrack?.path) return
+        val rest = activeQueue.filter { it.path != track.path }.toMutableList()
+        rest.add(rest.indexOfFirst { it.path == currentTrack?.path } + 1, track)
+        updateQueue(rest)
+        showToast("PLAYS NEXT")
+    }
     var playlists by mutableStateOf(prefs.loadPlaylists())
         private set
 
@@ -141,7 +215,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         get() {
             var list = allTracks
             if (losslessOnly) {
-                list = list.filter { isLossless(it.fileName) }
+                list = list.filter { isLossless(it) }
             }
             if (searchQuery.isNotBlank()) {
                 val q = searchQuery.trim().lowercase()
@@ -162,14 +236,16 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-    private fun isLossless(name: String): Boolean {
-        val ext = name.substringAfterLast('.', "").lowercase()
-        return ext == "flac" || ext == "wav" || ext == "alac" || ext == "aiff"
-    }
+    // M4A can hold AAC or ALAC, so the detected codec matters as well as the extension.
+    private fun isLossless(track: Track): Boolean =
+        track.fileName.substringAfterLast('.', "").lowercase() in
+                setOf("flac", "wav", "aiff", "aif", "alac") ||
+                track.codecInfo.contains("ALAC", ignoreCase = true)
 
     init {
         NativePlayer.setShuffle(shuffle)
         NativePlayer.setRepeatMode(repeatMode)
+        applyEqualizer()
         rebuildRecent()
         scanLibrary()
         startPolling()

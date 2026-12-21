@@ -46,6 +46,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.Icons
+import androidx.compose.material3.TextButton
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.MoreHoriz
 import androidx.compose.material.icons.outlined.PlaylistAdd
@@ -151,7 +152,7 @@ fun NowPlayingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF171717))
+            .background(Color(0xFF0B090A))
     ) {
         Column(
             modifier = Modifier
@@ -215,7 +216,7 @@ fun NowPlayingScreen(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(Color(0xFF191919))
+                    .background(Color(0xFF100D0E))
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
@@ -479,7 +480,7 @@ fun NowPlayingScreen(
                     tonalElevation = 0.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color(0xFF303030))
+                        .border(1.dp, Color(0xFF2A2224))
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -505,6 +506,7 @@ fun NowPlayingScreen(
                         }
                         Spacer(Modifier.height(8.dp))
                         val nextTrack = viewModel.activeQueue.getOrNull(viewModel.currentIndex + 1)
+                        TextButton(onClick = { viewModel.showQueue = true }) { Text("OPEN QUEUE ↗") }
                         Text(
                             text = if (nextTrack != null) {
                                 "${cleanUpper(nextTrack.title, "UNTITLED")}  ·  ${cleanUpper(nextTrack.artist, "UNKNOWN ARTIST")}"
@@ -738,7 +740,7 @@ private fun FullLyricsOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF171717))
+            .background(Color(0xFF0B090A))
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -774,7 +776,7 @@ private fun FullLyricsOverlay(
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .border(1.dp, Color(0xFF383838))
+                    .border(1.dp, Color(0xFF362C2E))
                     .clickable(onClick = onClose)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             )
@@ -916,7 +918,7 @@ private fun SharpCodecBadge(
 }
 
 @Composable
-private fun SleekSeekBar(
+internal fun SleekSeekBar(
     positionMs: Long,
     durationMs: Long,
     onSeekStart: () -> Unit,

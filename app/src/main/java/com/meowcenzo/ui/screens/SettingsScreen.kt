@@ -33,7 +33,7 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().background(BgBottom).statusBarsPadding().navigationBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
             IconButton({ viewModel.showSettings = false }) { Icon(Icons.Outlined.ArrowBack, "Back", tint = TextPrimary) }
-            Text("Settings", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("SETTINGS", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
         Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
             Header("Playback")
@@ -41,16 +41,23 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 Icons.Outlined.Bedtime, "Sleep timer",
                 if (viewModel.isSleepTimerActive) "%d min left".format((viewModel.sleepRemainingSec + 59) / 60) else "Off"
             ) { sleep = true }
-            Setting(Icons.Outlined.Shuffle, "Shuffle", if (viewModel.shuffle) "On" else "Off") { viewModel.toggleShuffle() }
+            Setting(Icons.Outlined.Shuffle, "Shuffle", onOff(viewModel.shuffle)) { viewModel.toggleShuffle() }
+            Setting(Icons.Outlined.GraphicEq, "Equaliser", "10 bands · ${onOff(viewModel.eqEnabled)}") { viewModel.showEqualizer = true }
+            Setting(Icons.Outlined.QueueMusic, "Gapless playback", "Always on for tracks with the same sample rate") {}
+
+            Header("Appearance")
+            Setting(Icons.Outlined.Palette, "Album art colours", onOff(viewModel.dynamicColor)) { viewModel.toggleDynamicColor() }
+            Setting(Icons.Outlined.ViewAgenda, "Mini player style", viewModel.miniStyle) { viewModel.cycleMiniStyle() }
+            Setting(Icons.Outlined.Image, "Mini player artwork", onOff(viewModel.miniArtwork)) { viewModel.toggleMiniArtwork() }
+            Setting(Icons.Outlined.LinearScale, "Mini player bar", viewModel.miniBar) { viewModel.cycleMiniBar() }
+            Setting(Icons.Outlined.SkipPrevious, "Mini player previous button", onOff(viewModel.miniPrevious)) { viewModel.toggleMiniPrevious() }
 
             Header("Library")
             Setting(
                 Icons.Outlined.Refresh, "Rescan music",
                 if (viewModel.isScanning) "Scanning…" else "${viewModel.allTracks.size} songs found"
             ) { viewModel.scanLibrary() }
-            Setting(Icons.Outlined.HighQuality, "Lossless only", if (viewModel.losslessOnly) "On" else "Off") {
-                viewModel.toggleLosslessOnly()
-            }
+            Setting(Icons.Outlined.HighQuality, "Lossless only", onOff(viewModel.losslessOnly)) { viewModel.toggleLosslessOnly() }
             Setting(Icons.Outlined.History, "Clear recently played", "Removes the history list") { viewModel.clearRecent() }
 
             Header("App")
@@ -61,9 +68,19 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
             }
 
             Header("About")
-            Setting(Icons.Outlined.MusicNote, "Meowcenzo", "Version $version") {}
-            Setting(Icons.Outlined.WifiOff, "Offline player", "Plays the music stored on your phone") {}
-            Setting(Icons.Outlined.GraphicEq, "Formats", "FLAC, ALAC, WAV, MP3, AAC, OGG, Opus") {}
+            Setting(Icons.Outlined.MusicNote, "Meowcenzo $version", "Offline music player") {}
+            Setting(Icons.Outlined.GraphicEq, "Formats", "FLAC, ALAC, WAV, AIFF, MP3, AAC, Vorbis") {}
+            Setting(Icons.Outlined.Code, "Source code", "github.com/inzeik/meowcenzo") {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/inzeik/meowcenzo")))
+                }
+            }
+            Setting(Icons.Outlined.Description, "Open source", "Symphonia (MPL 2.0) · Poppins font (OFL)") {}
+            Text(
+                "© 2026 INZEIK · ALL RIGHTS RESERVED",
+                color = TextMuted, fontSize = 11.sp,
+                modifier = Modifier.padding(20.dp).align(Alignment.CenterHorizontally)
+            )
         }
     }
     if (sleep) SleepTimerDialog(viewModel) { sleep = false }
@@ -71,7 +88,7 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Header(text: String) {
-    Text(text, color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
+    Text(text.uppercase(), color = Accent, fontSize = 13.sp, fontWeight = FontWeight.Bold,
         modifier = Modifier.padding(start = 20.dp, top = 20.dp, bottom = 6.dp))
 }
 
@@ -85,8 +102,9 @@ private fun Setting(icon: ImageVector, title: String, value: String, onClick: ()
         Icon(icon, null, tint = Accent)
         Spacer(Modifier.width(16.dp))
         Column {
-            Text(title, color = TextPrimary, fontSize = 15.sp)
-            Text(value, color = TextSecondary, fontSize = 12.sp)
+            Text(title.uppercase(), color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text(value.uppercase(), color = TextSecondary, fontSize = 11.sp)
         }
     }
 }
+private fun onOff(on: Boolean) = if (on) "On" else "Off"

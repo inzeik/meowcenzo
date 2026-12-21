@@ -38,7 +38,7 @@ import kotlinx.coroutines.launch
 fun SplashScreen(
     onFinished: () -> Unit
 ) {
-    val bg = Color(0xFF171717)
+    val bg = Color(0xFF0B090A)
     val accent = Color(0xFFD5333B)
 
     val logoScale = remember { Animatable(0.78f) }
@@ -75,79 +75,7 @@ fun SplashScreen(
                     .alpha(logoAlpha.value),
                 contentAlignment = Alignment.Center
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
-                    val w = size.width
-                    val cx = w / 2f
-                    val cy = size.height / 2f
-                    val s = w / 108f
-
-                    // Deep Obsidian Radial Backlight
-                    drawRect(
-                        brush = Brush.radialGradient(
-                            colors = listOf(Color(0xFF22222A), Color(0xFF121217), bg),
-                            center = Offset(cx, cy),
-                            radius = w * 0.58f
-                        )
-                    )
-
-                    val p = waveProgress.value
-                    val cap = StrokeCap.Round
-                    val strokeW = 6.5f * s
-
-                    // 1. Left Dash
-                    drawLine(
-                        color = Color.White.copy(alpha = p),
-                        start = Offset(32f * s, 54f * s),
-                        end = Offset(40f * s, 54f * s),
-                        strokeWidth = strokeW,
-                        cap = cap
-                    )
-
-                    // 2. Center Play/Next Chevron
-                    val chevronPath = Path().apply {
-                        moveTo(44f * s, 39f * s)
-                        lineTo(56f * s, 54f * s)
-                        lineTo(44f * s, 69f * s)
-                    }
-
-                    drawPath(
-                        path = chevronPath,
-                        color = Color.White.copy(alpha = p),
-                        style = Stroke(
-                            width = strokeW,
-                            cap = cap,
-                            join = StrokeJoin.Round
-                        )
-                    )
-
-                    // 3. Right Sound Rays
-                    // Top Ray
-                    drawLine(
-                        color = Color.White.copy(alpha = p),
-                        start = Offset(62f * s, 43f * s),
-                        end = Offset(62f * s + (4f * s * p), 43f * s - (5f * s * p)),
-                        strokeWidth = strokeW,
-                        cap = cap
-                    )
-
-                    // Middle Ray
-                    drawLine(
-                        color = Color.White.copy(alpha = p),
-                        start = Offset(63f * s, 54f * s),
-                        end = Offset(63f * s + (11f * s * p), 54f * s),
-                        strokeWidth = strokeW,
-                        cap = cap
-                    )
-
-                    // Bottom Ray
-                    drawLine(
-                        color = Color.White.copy(alpha = p),
-                        start = Offset(62f * s, 65f * s),
-                        end = Offset(62f * s + (4f * s * p), 65f * s + (5f * s * p)),
-                        strokeWidth = strokeW,
-                        cap = cap
-                    )
-                }
+                com.meowcenzo.ui.components.MeowLogo(Modifier.fillMaxSize().scale(0.6f))
             }
 
             Spacer(Modifier.height(22.dp))

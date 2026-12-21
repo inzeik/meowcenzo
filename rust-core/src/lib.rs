@@ -105,6 +105,74 @@ static TRANSITIONING: AtomicBool = AtomicBool::new(false);
 /// Consecutive tracks that failed to play; stops endless skip loops.
 static FAIL_STREAK: AtomicU32 = AtomicU32::new(0);
 
+/// 10-band equaliser settings (gains in dB). The version tells the decode thread to rebuild.
+static EQ: Mutex<(bool, [f32; 10])> = Mutex::new((false, [0.0; 10]));
+static EQ_VERSION: AtomicU64 = AtomicU64::new(1);
+const EQ_BANDS: [f32; 10] = [31.0, 62.0, 125.0, 250.0, 500.0, 1000.0, 2000.0, 4000.0, 8000.0, 16000.0];
+
+#[derive(Default)]
+struct Biquad {
+    b0: f32, b1: f32, b2: f32, a1: f32, a2: f32,
+    z: [[f32; 2]; 2],
+}
+
+/// Peaking filters plus a pre-gain that keeps boosts from clipping.
+#[derive(Default)]
+struct Equalizer {
+    version: u64,
+    preamp: f32,
+    filters: Vec<Biquad>,
+}
+
+impl Equalizer {
+    fn process(&mut self, samples: &mut [f32], rate: f32) {
+        let version = EQ_VERSION.load(Ordering::Acquire);
+        if version != self.version {
+            self.version = version;
+            let (on, gains) = *EQ.lock();
+            let old: Vec<[[f32; 2]; 2]> = self.filters.iter().map(|f| f.z).collect();
+            self.filters.clear();
+            let mut boost = 0.0f32;
+            if on {
+                for (freq, gain) in EQ_BANDS.iter().zip(gains.iter()) {
+                    if *freq >= rate * 0.45 {
+                        continue;
+                    }
+                    boost = boost.max(*gain);
+                    let a = 10f32.powf(*gain / 40.0);
+                    let w = 2.0 * std::f32::consts::PI * freq / rate;
+                    let alpha = w.sin() / (2.0 * 1.41);
+                    let a0 = 1.0 + alpha / a;
+                    let z = old.get(self.filters.len()).copied().unwrap_or_default();
+                    self.filters.push(Biquad {
+                        b0: (1.0 + alpha * a) / a0,
+                        b1: -2.0 * w.cos() / a0,
+                        b2: (1.0 - alpha * a) / a0,
+                        a1: -2.0 * w.cos() / a0,
+                        a2: (1.0 - alpha / a) / a0,
+                        z,
+                    });
+                }
+            }
+            self.preamp = 10f32.powf(-boost / 20.0);
+        }
+        if self.filters.is_empty() {
+            return;
+        }
+        for (i, sample) in samples.iter_mut().enumerate() {
+            let ch = i & 1;
+            let mut x = *sample * self.preamp;
+            for f in self.filters.iter_mut() {
+                let y = f.b0 * x + f.z[ch][0];
+                f.z[ch][0] = f.b1 * x - f.a1 * y + f.z[ch][1];
+                f.z[ch][1] = f.b2 * x - f.a2 * y;
+                x = y;
+            }
+            *sample = x.clamp(-1.0, 1.0);
+        }
+    }
+}
+
 static PLAYLIST: Mutex<Vec<String>> = Mutex::new(Vec::new());
 /// Serialises all teardown/rebuild operations. Never taken by the decode thread.
 static TRANSPORT: Mutex<()> = Mutex::new(());
@@ -387,7 +455,16 @@ fn start_internal(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
     result
 }
 
-fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), String> {
+struct Source {
+    format: Box<dyn FormatReader>,
+    decoder: Box<dyn Decoder>,
+    track_id: u32,
+    file_rate: usize,
+    duration_ms: u64,
+    start_ms: u64,
+}
+
+fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
     let file = File::open(path).map_err(|e| format!("open file: {e}"))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
 
@@ -397,7 +474,7 @@ fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
     }
 
     let probed = get_probe()
-        .format(&hint, mss, &FormatOptions::default(), &MetadataOptions::default())
+        .format(&hint, mss, &FormatOptions { enable_gapless: true, ..Default::default() }, &MetadataOptions::default())
         .map_err(|e| format!("probe: {e}"))?;
 
     let mut format = probed.format;
@@ -412,8 +489,6 @@ fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
     } else {
         0
     };
-    DURATION_MS.store(duration_ms, Ordering::SeqCst);
-
     let mut decoder = get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|e| format!("decoder: {e}"))?;
@@ -441,6 +516,41 @@ fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), Str
             }
         }
     }
+
+    Ok(Source { format, decoder, track_id, file_rate, duration_ms, start_ms })
+}
+
+/// Gapless: keep the same output stream and carry straight on with the next
+/// track when its sample rate matches.
+fn try_gapless(ctx: &mut DecodeCtx) -> bool {
+    let old = CURRENT_INDEX.load(Ordering::SeqCst);
+    let Some(next) = compute_auto_next(false) else { return false };
+    let Some(path) = PLAYLIST.lock().get(next).cloned() else { return false };
+    let Ok(src) = open_source(&path, 0) else { return false };
+    if src.file_rate as i32 != ctx.stream_rate || is_stale(ctx.gen) {
+        return false;
+    }
+    // Fails if the user picked another track in the meantime.
+    if CURRENT_INDEX
+        .compare_exchange(old, next as i64, Ordering::SeqCst, Ordering::SeqCst)
+        .is_err()
+    {
+        return false;
+    }
+    DURATION_MS.store(src.duration_ms, Ordering::SeqCst);
+    POSITION_MS.store(0, Ordering::SeqCst);
+    FAIL_STREAK.store(0, Ordering::SeqCst);
+    ctx.format = src.format;
+    ctx.decoder = src.decoder;
+    ctx.track_id = src.track_id;
+    ctx.start_offset_ms = 0;
+    true
+}
+
+fn open_and_spawn(path: &str, offset_ms: u64, mode: StartMode) -> Result<(), String> {
+    let Source { format, decoder, track_id, file_rate, duration_ms, start_ms } =
+        open_source(path, offset_ms)?;
+    DURATION_MS.store(duration_ms, Ordering::SeqCst);
 
     let (stream, stream_rate) = match try_open_stream(file_rate as i32, 2) {
         Ok(s) => {
@@ -558,7 +668,13 @@ fn run_session(mut ctx: DecodeCtx, stream_addr: usize) {
     let mut running = true;
 
     let outcome = panic::catch_unwind(AssertUnwindSafe(|| {
-        decode_loop(&mut ctx, &mut stream, &mut running)
+        let mut eq = Equalizer::default();
+        loop {
+            let reason = decode_loop(&mut ctx, &mut stream, &mut running, &mut eq);
+            if reason != EndReason::Eof || !try_gapless(&mut ctx) {
+                break reason;
+            }
+        }
     }));
     let reason = match outcome {
         Ok(r) => r,
@@ -642,7 +758,12 @@ fn to_output_rate(stereo: Vec<f32>, in_frames: usize, ratio: f64, resample_pos: 
     }
 }
 
-fn decode_loop(ctx: &mut DecodeCtx, stream: &mut *mut AAudioStream, running: &mut bool) -> EndReason {
+fn decode_loop(
+    ctx: &mut DecodeCtx,
+    stream: &mut *mut AAudioStream,
+    running: &mut bool,
+    eq: &mut Equalizer,
+) -> EndReason {
     let gen = ctx.gen;
     let stream_rate = ctx.stream_rate.max(1);
     let mut sample_buf: Option<SampleBuffer<f32>> = None;
@@ -780,7 +901,8 @@ fn decode_loop(ctx: &mut DecodeCtx, stream: &mut *mut AAudioStream, running: &mu
         }
 
         let ratio = in_rate / stream_rate as f64;
-        let out_stereo = to_output_rate(stereo, in_frames, ratio, &mut resample_pos);
+        let mut out_stereo = to_output_rate(stereo, in_frames, ratio, &mut resample_pos);
+        eq.process(&mut out_stereo, stream_rate as f32);
 
         let total_out_frames = out_stereo.len() / 2;
         let mut offset = 0usize;
@@ -844,6 +966,25 @@ fn decode_loop(ctx: &mut DecodeCtx, stream: &mut *mut AAudioStream, running: &mu
 }
 
 // ---------- JNI Functions ----------
+#[no_mangle]
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_setEqualizer(
+    mut env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    enabled: jboolean,
+    gains: JString<'_>,
+) {
+    guarded((), || {
+        let Ok(text) = env.get_string(&gains) else { return };
+        let text: String = text.into();
+        let mut bands = [0.0f32; 10];
+        for (slot, value) in bands.iter_mut().zip(text.split(',')) {
+            *slot = value.parse::<f32>().unwrap_or(0.0).clamp(-12.0, 12.0);
+        }
+        *EQ.lock() = (enabled != 0, bands);
+        EQ_VERSION.fetch_add(1, Ordering::Release);
+    })
+}
+
 static INIT: Once = Once::new();
 
 #[no_mangle]

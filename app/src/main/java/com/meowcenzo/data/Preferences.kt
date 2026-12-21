@@ -81,6 +81,11 @@ class Preferences(context: Context) {
         get() = prefs.getInt("sleep_timer_minutes", 0)
         set(value) = prefs.edit().putInt("sleep_timer_minutes", value).apply()
 
+    fun flag(key: String, default: Boolean) = prefs.getBoolean(key, default)
+    fun text(key: String, default: String) = prefs.getString(key, default) ?: default
+    fun put(key: String, value: Boolean) = prefs.edit().putBoolean(key, value).apply()
+    fun put(key: String, value: String) = prefs.edit().putString(key, value).apply()
+
     var losslessOnly: Boolean
         get() = prefs.getBoolean("lossless_only", false)
         set(value) = prefs.edit().putBoolean("lossless_only", value).apply()

@@ -6,6 +6,7 @@ object NativePlayer {
     }
 
     external fun init()
+    external fun setEqualizer(enabled: Boolean, gains: String)
 
     @Volatile
     private var initialized = false

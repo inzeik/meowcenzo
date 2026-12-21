@@ -268,7 +268,11 @@ fun PlayerRoot(
             modifier = Modifier.fillMaxSize()
         )
 
-        if (viewModel.showBrowse) {
+        AnimatedVisibility(
+            visible = viewModel.showBrowse,
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 3 } + fadeIn(),
+            exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180))
+        ) {
             com.meowcenzo.ui.screens.BrowseScreen(viewModel)
         }
 
@@ -298,21 +302,16 @@ fun PlayerRoot(
                 isPlaying = viewModel.isPlaying,
                 positionMs = viewModel.positionMs,
                 durationMs = viewModel.durationMs,
-                canSkip = viewModel.activeQueue.isNotEmpty(),
+                style = viewModel.miniStyle,
+                showArtwork = viewModel.miniArtwork,
+                barStyle = viewModel.miniBar,
+                showPrevious = viewModel.miniPrevious,
                 onExpand = { viewModel.openNowPlaying() },
                 onPlayPause = { viewModel.togglePlayPause() },
+                onPrevious = { viewModel.previous() },
                 onNext = { viewModel.next() },
-                onSeekStart = {
-                    viewModel.seekDragMs = viewModel.positionMs.toFloat()
-                },
-                onSeek = { targetMs ->
-                    viewModel.seekDragMs = targetMs.toFloat()
-                },
-                onSeekEnd = {
-                    val target = viewModel.seekDragMs?.toLong() ?: viewModel.positionMs
-                    viewModel.seekDragMs = null
-                    viewModel.seekTo(target)
-                }
+                onQueue = { viewModel.showQueue = true },
+                onSeek = { viewModel.seekTo(it) }
             )
         }
 
@@ -362,6 +361,34 @@ fun PlayerRoot(
                 viewModel = viewModel,
                 modifier = Modifier.fillMaxSize()
             )
+        }
+
+        AnimatedVisibility(
+            visible = viewModel.showQueue,
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 3 } + fadeIn(),
+            exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180))
+        ) {
+            com.meowcenzo.ui.screens.QueueScreen(viewModel)
+        }
+        AnimatedVisibility(
+            visible = viewModel.showEqualizer,
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 3 } + fadeIn(),
+            exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180))
+        ) {
+            com.meowcenzo.ui.screens.EqualizerScreen(viewModel)
+        }
+
+        // Album art drives the accent colour.
+        val playing = viewModel.currentTrack
+        androidx.compose.runtime.LaunchedEffect(playing?.path, playing?.customCoverPath, viewModel.dynamicColor) {
+            val target = if (viewModel.dynamicColor && playing != null) {
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    val custom = playing.customCoverPath?.let { android.graphics.BitmapFactory.decodeFile(it) }
+                    com.meowcenzo.ui.theme.accentFrom(custom ?: com.meowcenzo.ui.components.loadAlbumArt(playing.path))
+                }
+            } else com.meowcenzo.ui.theme.DefaultAccent
+            androidx.compose.animation.Animatable(com.meowcenzo.ui.theme.Accent)
+                .animateTo(target, tween(700)) { com.meowcenzo.ui.theme.Accent = value }
         }
     }
 }

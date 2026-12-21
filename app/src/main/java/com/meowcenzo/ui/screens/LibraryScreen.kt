@@ -112,7 +112,7 @@ fun LibraryScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF171717))
+            .background(Color(0xFF0B090A))
     ) {
         Column(
             modifier = Modifier
@@ -227,7 +227,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(SurfaceCard)
-                            .border(1.dp, Color(0xFF303030))
+                            .border(1.dp, Color(0xFF2A2224))
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
                         Text(
@@ -269,7 +269,7 @@ fun LibraryScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SurfaceCard)
-                    .border(1.dp, Color(0xFF303030))
+                    .border(1.dp, Color(0xFF2A2224))
                     .padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -320,7 +320,7 @@ fun LibraryScreen(
                             shape = RoundedCornerShape(0.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Accent,
-                                unfocusedBorderColor = Color(0xFF333333),
+                                unfocusedBorderColor = Color(0xFF2E2426),
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary,
                                 cursorColor = Accent,

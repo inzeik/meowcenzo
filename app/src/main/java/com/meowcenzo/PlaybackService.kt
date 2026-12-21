@@ -78,6 +78,11 @@ class PlaybackService : Service() {
                         updateNotification()
                     }
 
+                    override fun onSeekTo(pos: Long) {
+                        NativePlayer.seekTo(pos)
+                        updateNotification()
+                    }
+
                     override fun onStop() {
                         NativePlayer.stop()
                         stopPlaybackService()
@@ -159,6 +164,7 @@ class PlaybackService : Service() {
             var lastPath: String? = null
             var lastPlaying: Boolean? = null
             var idleTicks = 0
+            var lastPos = 0L
             while (isActive) {
                 val active = NativePlayer.isActive()
                 if (!active && !NativePlayer.isPlaying()) {
@@ -176,7 +182,11 @@ class PlaybackService : Service() {
                 idleTicks = 0
                 val path = NativePlayer.getCurrentPath()
                 val playing = NativePlayer.isPlaying()
-                if ((path != lastPath) || (playing != lastPlaying)) {
+                // A jump means someone seeked inside the app, so refresh the seek bar.
+                val pos = NativePlayer.getPositionMs()
+                val jumped = kotlin.math.abs(pos - lastPos) > 2000L
+                lastPos = pos
+                if ((path != lastPath) || (playing != lastPlaying) || jumped) {
                     if (!path.isNullOrEmpty() && path != lastPath) {
                         val fileName = path.substringAfterLast('/')
                         if (fileName.isNotEmpty()) {
@@ -228,7 +238,7 @@ class PlaybackService : Service() {
         val toggleLabel = if (isPlaying) "Pause" else "Play"
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(android.R.drawable.ic_media_play)
+            .setSmallIcon(R.drawable.ic_stat_meow)
             .setContentTitle(title.ifEmpty { "meowcenzo" })
             .setContentText(artist.ifEmpty { "Offline Music Player" })
             .setContentIntent(contentIntent)
@@ -276,16 +286,20 @@ class PlaybackService : Service() {
                             PlaybackState.ACTION_PLAY_PAUSE or
                             PlaybackState.ACTION_SKIP_TO_NEXT or
                             PlaybackState.ACTION_SKIP_TO_PREVIOUS or
-                            PlaybackState.ACTION_STOP
+                            PlaybackState.ACTION_STOP or
+                            PlaybackState.ACTION_SEEK_TO
                 )
-                .setState(state, position, 1f)
+                .setState(state, position, if (isPlaying) 1f else 0f)
                 .build()
         )
         mediaSession.setMetadata(
             MediaMetadata.Builder()
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title)
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, artist)
-                .putLong(MediaMetadata.METADATA_KEY_DURATION, durationMs)
+                .putLong(
+                    MediaMetadata.METADATA_KEY_DURATION,
+                    NativePlayer.getDurationMs().takeIf { it > 0L } ?: durationMs
+                )
                 .build()
         )
 

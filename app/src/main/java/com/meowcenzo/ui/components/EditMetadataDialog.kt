@@ -184,7 +184,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF383838),
+                        unfocusedBorderColor = Color(0xFF362C2E),
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -201,7 +201,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF383838),
+                        unfocusedBorderColor = Color(0xFF362C2E),
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -218,7 +218,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF383838),
+                        unfocusedBorderColor = Color(0xFF362C2E),
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent

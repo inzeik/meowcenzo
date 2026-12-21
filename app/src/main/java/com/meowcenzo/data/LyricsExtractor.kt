@@ -19,7 +19,7 @@ data class ParsedLyrics(
 object LyricsExtractor {
 
     private const val TAG = "LyricsExtractor"
-    private const val MAX_FULL_READ = 64L * 1024 * 1024
+    private const val MAX_FULL_READ = 16L * 1024 * 1024
     private const val MAX_PARTIAL_READ = 8L * 1024 * 1024
 
     fun extractLyrics(audioPath: String, customRaw: String? = null): ParsedLyrics? =
@@ -136,13 +136,52 @@ object LyricsExtractor {
             when (ext) {
                 "mp3" -> extractMp3Lyrics(file)
                 "m4a", "mp4", "alac", "aac" -> extractMp4Lyrics(file)
-                "flac", "ogg", "opus" -> extractVorbisLyrics(file)
+                "flac" -> extractFlacLyrics(file)
+                "ogg", "opus" -> extractVorbisLyrics(file)
                 else -> null
             }
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
+            // Throwable also covers OutOfMemoryError: missing lyrics must not crash the app.
             Log.e(TAG, "extractEmbedded failed: ${e.message}")
             null
         }
+    }
+
+    /** Reads only the FLAC comment block, never the audio or cover art. */
+    private fun extractFlacLyrics(file: File): String? {
+        RandomAccessFile(file, "r").use { raf ->
+            val magic = ByteArray(4)
+            raf.readFully(magic)
+            if (String(magic, Charsets.US_ASCII) != "fLaC") return null
+
+            var last = false
+            while (!last && raf.filePointer + 4 <= raf.length()) {
+                val header = raf.readInt()
+                last = header < 0
+                val type = (header ushr 24) and 0x7F
+                val size = header and 0xFFFFFF
+                if (type != 4) {
+                    raf.seek(raf.filePointer + size)
+                    continue
+                }
+                val block = ByteArray(size)
+                raf.readFully(block)
+                val data = java.nio.ByteBuffer.wrap(block).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                val vendorLength = data.int
+                data.position(data.position() + vendorLength)
+                repeat(data.int) {
+                    val entry = ByteArray(data.int)
+                    data.get(entry)
+                    val text = String(entry, Charsets.UTF_8)
+                    val key = text.substringBefore('=').uppercase(Locale.US)
+                    if (key in listOf("LYRICS", "UNSYNCEDLYRICS", "UNSYNCED LYRICS", "SYNCEDLYRICS")) {
+                        return text.substringAfter('=').trim().takeIf { it.isNotEmpty() }
+                    }
+                }
+                return null
+            }
+        }
+        return null
     }
 
     private fun readFileBytes(file: File): ByteArray? {

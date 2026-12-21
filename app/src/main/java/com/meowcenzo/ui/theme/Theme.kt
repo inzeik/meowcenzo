@@ -10,26 +10,26 @@ import androidx.compose.ui.unit.dp
 private val Square = RoundedCornerShape(0.dp)
 private val SquareShapes = Shapes(Square, Square, Square, Square, Square)
 
-private val DarkColorScheme = darkColorScheme(
-    primary = Accent,
-    onPrimary = TextPrimary,
-    secondary = Accent,
-    onSecondary = TextPrimary,
-    background = BgBottom,
-    onBackground = TextPrimary,
-    surface = SurfaceCard,
-    onSurface = TextPrimary,
-    surfaceVariant = SurfaceHighlight,
-    onSurfaceVariant = TextSecondary,
-    outline = BorderColor
-)
-
 @Composable
 fun MeowcenzoTheme(
     content: @Composable () -> Unit
 ) {
+    val colors = darkColorScheme(
+        primary = Accent,
+        onPrimary = TextPrimary,
+        secondary = Accent,
+        onSecondary = TextPrimary,
+        background = BgBottom,
+        onBackground = TextPrimary,
+        surface = SurfaceCard,
+        onSurface = TextPrimary,
+        surfaceVariant = SurfaceHighlight,
+        onSurfaceVariant = TextSecondary,
+        outline = BorderColor
+    )
+
     MaterialTheme(
-        colorScheme = DarkColorScheme,
+        colorScheme = colors,
         typography = Typography,
         shapes = SquareShapes,
         content = content
