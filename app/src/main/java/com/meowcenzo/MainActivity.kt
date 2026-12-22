@@ -25,13 +25,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -41,31 +38,29 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.meowcenzo.data.AppLog
 import com.meowcenzo.data.Preferences
 import com.meowcenzo.ui.components.MiniPlayer
-import com.meowcenzo.ui.screens.DebugLogScreen
 import com.meowcenzo.ui.screens.LibraryScreen
 import com.meowcenzo.ui.screens.NowPlayingScreen
 import com.meowcenzo.ui.screens.OnboardingScreen
 import com.meowcenzo.ui.screens.SettingsScreen
 import com.meowcenzo.ui.screens.SplashScreen
-import com.meowcenzo.ui.theme.Accent
 import com.meowcenzo.ui.theme.BgBottom
 import com.meowcenzo.ui.theme.BgTop
 import com.meowcenzo.ui.theme.MeowcenzoTheme
 import com.meowcenzo.viewmodel.PlayerViewModel
 
-private enum class AppStage { SPLASH, ONBOARDING, MAIN }
+private enum class AppStage {
+    SPLASH,
+    TERMS,
+    ONBOARDING,
+    MAIN
+}
 
 class MainActivity : ComponentActivity() {
 
@@ -97,14 +92,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
 
-        AppLog.init(applicationContext)
-        installCrashLogger()
-        AppLog.log("MainActivity onCreate")
-
         NativePlayer.ensureInit()
 
         val prefs = Preferences(applicationContext)
-        if (prefs.onboardingCompleted && hasAudioPermission()) {
+        if (prefs.acceptedTermsVersion >= com.meowcenzo.data.Legal.VERSION &&
+            prefs.onboardingCompleted && hasAudioPermission()
+        ) {
             viewModel.scanLibrary()
         }
 
@@ -147,13 +140,31 @@ class MainActivity : ComponentActivity() {
                                 SplashScreen(
                                     onFinished = {
                                         val p = Preferences(applicationContext)
-                                        if (!p.onboardingCompleted || !hasAudioPermission()) {
+                                        if (p.acceptedTermsVersion < com.meowcenzo.data.Legal.VERSION) {
+                                            stage = AppStage.TERMS
+                                        } else if (!p.onboardingCompleted || !hasAudioPermission()) {
                                             stage = AppStage.ONBOARDING
                                         } else {
                                             viewModel.scanLibrary()
                                             stage = AppStage.MAIN
                                         }
                                     }
+                                )
+                            }
+
+                            AppStage.TERMS -> {
+                                com.meowcenzo.ui.screens.TermsScreen(
+                                    onAccept = {
+                                        val p = Preferences(applicationContext)
+                                        p.acceptedTermsVersion = com.meowcenzo.data.Legal.VERSION
+                                        if (!p.onboardingCompleted || !hasAudioPermission()) {
+                                            stage = AppStage.ONBOARDING
+                                        } else {
+                                            viewModel.scanLibrary()
+                                            stage = AppStage.MAIN
+                                        }
+                                    },
+                                    onDecline = { finish() }
                                 )
                             }
 
@@ -218,20 +229,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun installCrashLogger() {
-        val previous = Thread.getDefaultUncaughtExceptionHandler()
-        Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
-            try {
-                val trace = throwable.stackTraceToString().take(2000)
-                AppLog.error(
-                    "CRASH on ${thread.name}: ${throwable.javaClass.simpleName}: ${throwable.message}\n$trace"
-                )
-            } catch (_: Throwable) {
-            }
-            previous?.uncaughtException(thread, throwable)
-        }
-    }
-
     private fun hasAudioPermission(): Boolean {
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO) ==
@@ -273,9 +270,8 @@ fun PlayerRoot(
     onRequestPermission: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    BackHandler(enabled = viewModel.showDebugLog || viewModel.showSettings || viewModel.nowPlayingExpanded) {
+    BackHandler(enabled = viewModel.showSettings || viewModel.nowPlayingExpanded) {
         when {
-            viewModel.showDebugLog -> viewModel.showDebugLog = false
             viewModel.showSettings -> viewModel.showSettings = false
             viewModel.nowPlayingExpanded -> viewModel.closeNowPlaying()
         }
@@ -382,30 +378,10 @@ fun PlayerRoot(
                 targetOffsetY = { it }
             ) + fadeOut()
         ) {
-            Box(modifier = Modifier.fillMaxSize()) {
-                SettingsScreen(
-                    viewModel = viewModel,
-                    modifier = Modifier.fillMaxSize()
-                )
-                // Small LOG button over Settings to open DEBUG // LOG & CRASH INFO
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(top = 12.dp, end = 12.dp)
-                        .background(Color(0xFF14141A))
-                        .border(1.dp, Accent.copy(alpha = 0.7f))
-                        .clickable { viewModel.showDebugLog = true }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                ) {
-                    Text(
-                        text = "LOG",
-                        color = Accent,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            }
+            SettingsScreen(
+                viewModel = viewModel,
+                modifier = Modifier.fillMaxSize()
+            )
         }
 
         AnimatedVisibility(
@@ -421,17 +397,6 @@ fun PlayerRoot(
             exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180))
         ) {
             com.meowcenzo.ui.screens.EqualizerScreen(viewModel)
-        }
-
-        AnimatedVisibility(
-            visible = viewModel.showDebugLog,
-            enter = fadeIn(tween(180)) + slideInVertically { it / 4 },
-            exit = fadeOut(tween(140))
-        ) {
-            DebugLogScreen(
-                viewModel = viewModel,
-                modifier = Modifier.fillMaxSize()
-            )
         }
 
         // Album art drives the accent colour.

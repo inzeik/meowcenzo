@@ -13,6 +13,11 @@ data class TrackOverride(
 class Preferences(context: Context) {
     private val prefs = context.getSharedPreferences("meowcenzo_prefs", Context.MODE_PRIVATE)
 
+    /** Version of the terms the user accepted; 0 means none yet. */
+    var acceptedTermsVersion: Int
+        get() = prefs.getInt("terms_version", 0)
+        set(value) = prefs.edit().putInt("terms_version", value).apply()
+
     var onboardingCompleted: Boolean
         get() = prefs.getBoolean("onboarding_completed", false)
         set(value) = prefs.edit().putBoolean("onboarding_completed", value).apply()

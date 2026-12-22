@@ -26,6 +26,7 @@ import com.meowcenzo.viewmodel.PlayerViewModel
 fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var sleep by remember { mutableStateOf(false) }
+    var terms by remember { mutableStateOf(false) }
     val version = remember {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     }
@@ -75,13 +76,30 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/inzeik/meowcenzo")))
                 }
             }
-            Setting(Icons.Outlined.Description, "Open source", "Symphonia (MPL 2.0) · Poppins font (OFL)") {}
+            Setting(Icons.Outlined.Gavel, "Terms and licence", "Version ${com.meowcenzo.data.Legal.VERSION} · accepted") { terms = true }
+            Setting(Icons.Outlined.Description, "Third-party licences", "Symphonia audio decoder (MPL 2.0)") {}
             Text(
                 "© 2026 INZEIK · ALL RIGHTS RESERVED",
                 color = TextMuted, fontSize = 11.sp,
                 modifier = Modifier.padding(20.dp).align(Alignment.CenterHorizontally)
             )
         }
+    }
+    if (terms) {
+        AlertDialog(
+            onDismissRequest = { terms = false },
+            containerColor = SurfaceElevated,
+            title = { Text("TERMS AND LICENCE", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    com.meowcenzo.data.Legal.sections.forEach { section ->
+                        Text(section.title.uppercase(), color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                        Text(section.body, color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(bottom = 14.dp))
+                    }
+                }
+            },
+            confirmButton = { TextButton({ terms = false }) { Text("CLOSE") } }
+        )
     }
     if (sleep) SleepTimerDialog(viewModel) { sleep = false }
 }

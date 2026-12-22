@@ -1,21 +1,55 @@
-MIT License
+MEOWCENZO PERSONAL USE LICENSE
 
-Copyright (c) 2026 Inzeik
+Copyright (c) 2026 Inzeik. All rights reserved.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+"Meowcenzo" means the application, its source code, user interface designs,
+icons, logos, illustrations, text and all other materials in this repository
+and in every released APK.
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. PERMITTED USE
+   You may, free of charge:
+   a) install and use official builds of Meowcenzo on your own devices for
+      personal, non-commercial purposes; and
+   b) read the source code for personal learning and reference.
 
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+2. RESTRICTIONS
+   Without the prior written permission of the copyright holder, you may NOT:
+   a) copy, modify, adapt, translate or create derivative works of Meowcenzo;
+   b) distribute, publish, upload, sell, rent, lease or sublicense Meowcenzo
+      or any part of it, in source or binary form, including modified or
+      re-signed APKs;
+   c) publish any app or project that contains or is derived from Meowcenzo,
+      including under a different name;
+   d) remove or change any copyright notice, licence text or credit to the
+      original author;
+   e) use the name "Meowcenzo", its logo, icon or illustrations to identify
+      any other product or service, or in a way that suggests endorsement;
+   f) use Meowcenzo for commercial purposes, including inside paid or
+      advertising-supported products; or
+   g) reverse engineer, decompile or disassemble official builds, except where
+      the law does not allow this restriction.
+
+3. CONTRIBUTIONS
+   If you send changes, ideas or code to the copyright holder (for example in
+   a pull request), you give the copyright holder a free, permanent, worldwide
+   right to use, modify and distribute them as part of Meowcenzo.
+
+4. THIRD-PARTY COMPONENTS
+   Meowcenzo includes third-party components that are licensed separately by
+   their own authors. This licence does not change those licences. See
+   THIRD_PARTY_NOTICES.md.
+
+5. OWNERSHIP
+   Meowcenzo is licensed, not sold. All rights not expressly granted are
+   reserved by the copyright holder.
+
+6. TERMINATION
+   This licence ends automatically if you break any of its terms. You must
+   then stop using Meowcenzo and delete all copies.
+
+7. NO WARRANTY
+   MEOWCENZO IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT.
+   THE AUTHOR IS NOT LIABLE FOR ANY CLAIM, DAMAGE OR LOSS ARISING FROM ITS USE.
+
+Permission requests: open an issue at https://github.com/inzeik/meowcenzo

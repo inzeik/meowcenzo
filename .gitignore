@@ -14,6 +14,8 @@
 .cxx
 local.properties
 
-*.jks
 keystore.properties
-
+*.jks
+*.keystore
+release/
+rust-core/target/

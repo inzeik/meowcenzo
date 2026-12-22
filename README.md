@@ -1,48 +1,64 @@
 <div align="center">
 
-# 🎧 Meowcenzo // Hi-Fi Offline Audio Player
+# Meowcenzo
 
-**A Lightning-Fast, Zero-Latency Audiophile Music Player for Android**  
-*Powered by Jetpack Compose (Material 3), Rust Symphonia, and Android AAudio*
+**A hi-fi offline music player for Android**
+Lossless playback, gapless, equaliser, synced lyrics. No accounts, no ads, no internet.
 
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.0-purple?style=flat-square&logo=kotlin)](https://kotlinlang.org)
-[![Rust](https://img.shields.io/badge/Rust-Symphonia-orange?style=flat-square&logo=rust)](https://www.rust-lang.org)
-[![Jetpack Compose](https://img.shields.io/badge/UI-Jetpack_Compose-blue?style=flat-square&logo=jetpackcompose)](https://developer.android.com/compose)
-[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](LICENSE)
+![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
+![Rust](https://img.shields.io/badge/Audio_engine-Rust_%2B_Symphonia-orange?style=flat-square&logo=rust)
+![License](https://img.shields.io/badge/License-Personal_Use_Only-red?style=flat-square)
 
 </div>
 
 ---
 
-## ✨ Core Features & Capabilities
+## Download
 
-### 1. 🎵 High-Resolution Lossless Audio Engine
-- **Formats Supported**: FLAC, ALAC, WAV, AIFF (Lossless 24-bit / 96kHz) + M4A, AAC, MP3, OGG, OPUS.
-- **ALAC Magic Cookie Box Inspection**: Deep inspection of ALAC magic cookies for true 24-bit bit depth and sample rate detection.
-- **Decoding & Output**: Powered by the Rust **Symphonia** decoder and hardware-accelerated **Android AAudio** low-latency driver.
+Get the latest APK from the [**Releases**](https://github.com/inzeik/meowcenzo/releases/latest) page.
 
-### 2. 🎚️ 10-Band Graphic Equalizer
-- **Audio DSP**: Precision 10-band audio graphic equalizer with real-time gain manipulation.
-- **Presets**: Includes Flat, Bass Boost, Treble Boost, Vocal, Rock, Pop, and custom user gain settings.
+| File | For |
+| :--- | :--- |
+| `meowcenzo-<version>-arm64-v8a.apk` | Almost every modern phone. **Choose this one.** |
+| `meowcenzo-<version>-x86_64.apk` | Emulators and some Chromebooks |
+| `meowcenzo-<version>-universal.apk` | Not sure? Works on all of the above, but is larger |
 
-### 3. 🎨 Dynamic Album Art Accent Colors
-- **Real-Time Palette Extraction**: The app dynamically extracts the dominant vibrant color from your currently playing album cover art and recolors the theme accent automatically!
+Requires **Android 8.0 (API 26) or newer**. The first time, allow "Install unknown apps" for your browser or file manager.
+Each release includes `SHA256SUMS.txt` so you can check the download.
 
-### 4. 📜 Real-Time Synchronized & Embedded Lyrics
-- **Automatic Extraction**: Reads embedded lyrics directly from audio files (ID3v2 USLT/SYLT, Vorbis comments, MP4 `©lyr` atoms) and sidecar `.lrc` / `.txt` files.
-- **Auto-Sync & Highlighting**: Synchronized LRC lines automatically highlight the active line in glowing Accent color and auto-scroll as the track progresses.
-- **Interactive Seek**: Tap any lyric line to instantly jump playback to that timestamp.
+---
 
-### 5. 📂 Storage Folder Browser & Playlists Management
-- **Folder Browser**: Navigate your local storage directories directly from within the app to stream audio files outside standard MediaStore indexes.
-- **Multiple Custom Playlists**: Create, manage, and organize custom playlists with ease.
-- **Active Playback Queue**: Dedicated screen to view, inspect, and reorder upcoming songs.
-- **Drag-Down Gesture**: Smooth drag-down gesture to dismiss the Now Playing screen effortlessly.
+## Features
 
-### 6. 🎨 OLED Warm Dark UI & Design System
-- **Aesthetics**: Warm vintage dark theme (`#100E0E` background, `#1A1616` card surfaces, and `#D5333B` Accent Crimson).
-- **Typography & Shapes**: Square Material 3 shape theme with custom Poppins typography.
-- **Layouts & Visualizers**: Seamless toggle between List and Grid views with locked **1:1 square aspect ratio** album art covers, reactive equalizer spectrum bars, and precision seekbar.
+**Audio**
+- Lossless formats: FLAC, ALAC, WAV, AIFF. Also MP3, AAC/M4A, OGG Vorbis and Opus.
+- Reads the true bit depth and sample rate of ALAC files (for example 24-bit / 96 kHz) from the file itself.
+- Gapless playback between tracks with the same sample rate.
+- 10-band equaliser with presets, applied in the audio engine.
+- Low-latency output through Android AAudio.
+
+**Library**
+- Songs, albums, artists and folders, with search and sorting.
+- Lossless filter: FLAC, ALAC, WAV and AIFF in one view.
+- Multiple named playlists, favourites and recently played.
+- Interactive queue: drag to reorder, swipe to remove, play next.
+- Resumes your last song, position and queue after a restart.
+
+**Lyrics**
+- Reads embedded lyrics (ID3, Vorbis comments, MP4) and `.lrc` / `.txt` files next to the song.
+- Synced lines highlight as the song plays. Tap a line to jump to it.
+
+**Design**
+- Dark theme with colours taken from the current album art.
+- Mini player in three styles (Card, Bar, Minimal) with an optional seek slider.
+- Drag down to close the full player. Smooth transitions throughout.
+- Monospace, all-caps interface style.
+
+**System**
+- Media notification with seek bar and lock screen controls.
+- Sleep timer, metadata editor, and opening audio files from any file manager.
+- Fully offline: the app has **no internet permission**.
 
 ---
 
@@ -50,40 +66,64 @@
 
 <table align="center">
   <tr>
-    <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="100%" alt="Now playing" /></a><br /><sub>Now playing</sub></td>
+    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="100%" alt="Synced lyrics" /></a><br /><sub>Synced lyrics</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="100%" alt="Library" /></a><br /><sub>Library</sub></td>
+    <td align="center"><a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="100%" alt="Playlists" /></a><br /><sub>Playlists</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="100%" alt="Favourites" /></a><br /><sub>Favourites</sub></td>
+    <td align="center"><a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="100%" alt="Settings: playback" /></a><br /><sub>Settings: playback</sub></td>
   </tr>
   <tr>
-    <td align="center"><a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="100%" /></a></td>
-    <td align="center"><a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="100%" /></a></td>
+    <td align="center"><a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="100%" alt="Settings: appearance" /></a><br /><sub>Settings: appearance</sub></td>
+    <td align="center"><a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="100%" alt="Debug log" /></a><br /><sub>Debug log</sub></td>
   </tr>
 </table>
 
 ---
 
-## 🎨 Color Palette & Design System
+## Architecture
 
-| Element | Hex Code | Usage |
-| :--- | :--- | :--- |
-| **Background Top** | `#161212` | Canvas gradient top |
-| **Background Bottom** | `#100E0E` | Deep warm backdrop |
-| **Surface Card** | `#1A1616` | Tech container cards |
-| **Surface Elevated** | `#231D1D` | Elevated chips & buttons |
-| **Accent Crimson** | `#D5333B` | Active state & brand highlight |
-| **Text Primary** | `#F3E9D5` | High-legibility headers & titles |
-| **Text Secondary** | `#B9AC98` | Subtitles & artist names |
-| **Text Muted** | `#7A6F66` | Timestamps & inactive labels |
+```mermaid
+graph TD
+    UI[Jetpack Compose UI] --> VM[PlayerViewModel]
+    VM -->|JNI| NP[NativePlayer]
+    NP --> RC[Rust core: Symphonia decoder, equaliser, gapless]
+    RC -->|PCM| AO[Android AAudio]
+    PS[PlaybackService] --> MS[MediaSession and notification]
+    VM --> PS
+```
+
+| Part | Location |
+| :--- | :--- |
+| App and UI (Kotlin, Compose) | `app/` |
+| Audio engine (Rust) | `rust-core/` |
+| Native libraries | `app/src/main/jniLibs/` (arm64-v8a, x86_64) |
 
 ---
 
-## 📄 License
+## Privacy
 
-Meowcenzo is open-source software released under the [MIT License](LICENSE).
+Meowcenzo does not collect, upload or share any data. It asks for:
+
+- **Music and audio access**, to list the songs on your device.
+- **Notifications**, for playback controls (optional).
+
+Playlists, likes and settings stay on your device.
+
+---
+
+## License
+
+Copyright © 2026 Inzeik. All rights reserved.
+
+Meowcenzo is released under the [Meowcenzo Personal Use License](LICENSE). In short: use it on your own devices for personal purposes. You may not copy, modify, redistribute, sell or rebrand it, or use its name, logo or icon for another product.
+
+This is **not** open-source software. The source is available to read for reference only.
+
+Third-party components keep their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+For permission requests, open an issue on this repository.
