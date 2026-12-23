@@ -129,27 +129,28 @@ cargo ndk --platform 26 \
 cd ..
 
 ./gradlew assembleDebug
-
-
-----
+```
 
 The debug APK is created at:
-Text
 
+```text
 app/build/outputs/apk/debug/app-debug.apk
+```
 
-For release builds, configure your signing values using keystore.properties.example.
-Privacy
+For release builds, configure your signing values using [`keystore.properties.example`](keystore.properties.example).
+
+## Privacy
 
 Meowcenzo works with audio stored on your device. It does not request internet access or collect, upload, or share personal data. Music access is used to find and play audio; notification permission is used for playback controls and is optional.
 
 Playlists, favourites, and settings remain on your device.
-License
+
+## License
 
 Copyright © 2026 Inzeik. All rights reserved.
 
-Meowcenzo is distributed under the Meowcenzo Personal Use License. You may use it on your own devices for personal purposes. You may not copy, modify, redistribute, sell, or rebrand it, or use its name, logo, or icon for another product.
+Meowcenzo is distributed under the [Meowcenzo Personal Use License](LICENSE). You may use it on your own devices for personal purposes. You may not copy, modify, redistribute, sell, or rebrand it, or use its name, logo, or icon for another product.
 
-This is not open-source software; the source is available for reference only. Third-party components retain their own licenses; see THIRD_PARTY_NOTICES.md.
+This is **not open-source software**; the source is available for reference only. Third-party components retain their own licenses; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 For permission requests, open an issue in this repository.
