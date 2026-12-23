@@ -1,21 +1,26 @@
+# IDE
+.idea/
 *.iml
-.gradle
+
+# Rust build artifacts
+target/
+rust-core/target/
+
+# Gradle & Android build
+.gradle/
 /local.properties
-/.idea/caches
-/.idea/libraries
-/.idea/modules.xml
-/.idea/workspace.xml
-/.idea/navEditor.xml
-/.idea/assetWizardSettings.xml
-.DS_Store
+local.properties
 /build
 /captures
 .externalNativeBuild
 .cxx
-local.properties
 
+# Secrets & Release output
 keystore.properties
 *.jks
 *.keystore
 release/
-rust-core/target/
+
+# OS files
+.DS_Store
+Thumbs.db
