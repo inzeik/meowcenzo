@@ -44,7 +44,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
             }
             if (smartSongs.isEmpty()) item { Line(Icons.Outlined.Info, "Nothing here yet", "Play some music and check back") {} }
             itemsIndexed(smartSongs) { i, t ->
-                Line(Icons.Outlined.MusicNote, t.title, t.artist) { viewModel.playTrackAt(i, smartSongs) }
+                Line(Icons.Outlined.MusicNote, t.title.uppercase(), t.artist.uppercase()) { viewModel.playTrackAt(i, smartSongs) }
             }
         } else if (paths == null) {
             items(viewModel.smartListNames) { n ->
@@ -52,7 +52,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
             }
             item { Line(Icons.Outlined.Add, "NEW PLAYLIST", "Create a collection") { creating = true } }
             items(viewModel.playlists.keys.toList()) { name ->
-                Line(Icons.Outlined.QueueMusic, name, "${viewModel.playlists[name]?.size ?: 0} songs") { open = name }
+                Line(Icons.Outlined.QueueMusic, name.uppercase(), "${viewModel.playlists[name]?.size ?: 0} songs".uppercase()) { open = name }
             }
         } else {
             
@@ -71,7 +71,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
             itemsIndexed(songs) { i, t ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.weight(1f)) {
-                        Line(Icons.Outlined.MusicNote, t.title, t.artist) { viewModel.playTrackAt(i, songs) }
+                        Line(Icons.Outlined.MusicNote, t.title.uppercase(), t.artist.uppercase()) { viewModel.playTrackAt(i, songs) }
                     }
                     IconButton({ viewModel.removeFrom(name, t.path) }) { Icon(Icons.Outlined.Close, "Remove", tint = TextMuted) }
                 }
@@ -103,7 +103,7 @@ fun AddToPlaylistDialog(viewModel: PlayerViewModel, track: Track, onDismiss: () 
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
                 item { Line(Icons.Outlined.Add, "NEW PLAYLIST", "Create and add") { creating = true } }
                 items(viewModel.playlists.keys.toList()) { name ->
-                    Line(Icons.Outlined.QueueMusic, name, "${viewModel.playlists[name]?.size ?: 0} songs") {
+                    Line(Icons.Outlined.QueueMusic, name.uppercase(), "${viewModel.playlists[name]?.size ?: 0} songs".uppercase()) {
                         viewModel.addTo(name, track.path)
                         onDismiss()
                     }
