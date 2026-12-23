@@ -128,7 +128,7 @@ fun OnboardingScreen(
             if (needsNotification) {
                 TextButton({ step++ }) { Mono("Skip", 11, TextSecondary) }
             } else if (needsAudio && asked) {
-                // Android stops showing the prompt after repeated denials.
+                
                 TextButton({
                     context.startActivity(
                         Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null))
@@ -167,7 +167,6 @@ private fun Words(title: String, body: String) {
     }
 }
 
-/** Large icon with rings that ripple until the step is complete. */
 @Composable
 private fun Emblem(icon: ImageVector, done: Boolean) {
     val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(

@@ -109,7 +109,7 @@ fun EditMetadataDialog(
                     letterSpacing = 1.2.sp
                 )
 
-                // Cover preview + replace controls
+                
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -175,7 +175,7 @@ fun EditMetadataDialog(
                     }
                 }
 
-                // Title
+                
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -192,7 +192,7 @@ fun EditMetadataDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Artist
+                
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
@@ -209,7 +209,7 @@ fun EditMetadataDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                // Album
+                
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
@@ -228,7 +228,7 @@ fun EditMetadataDialog(
 
                 Spacer(Modifier.height(4.dp))
 
-                // Action row
+                
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,

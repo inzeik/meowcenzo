@@ -3,7 +3,6 @@ package com.meowcenzo.data
 import java.io.File
 import java.io.RandomAccessFile
 
-/** Real bit depth and sample rate of an ALAC file, or null if it is not ALAC. */
 fun readAlacInfo(file: File): Pair<Int, Int>? = try {
     RandomAccessFile(file, "r").use { raf ->
         var pos = 0L
@@ -31,8 +30,6 @@ fun readAlacInfo(file: File): Pair<Int, Int>? = try {
     null
 }
 
-// The container's own sample size field is often 16 even for 24-bit audio,
-// so read the 36 or 60 byte ALAC "magic cookie" box instead.
 private fun findCookie(b: ByteArray): Pair<Int, Int>? {
     fun u(i: Int) = b[i].toInt() and 0xFF
     fun int(i: Int) = (u(i) shl 24) or (u(i + 1) shl 16) or (u(i + 2) shl 8) or u(i + 3)

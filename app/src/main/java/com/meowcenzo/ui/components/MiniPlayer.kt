@@ -31,7 +31,6 @@ import com.meowcenzo.ui.screens.SleekSeekBar
 import com.meowcenzo.ui.theme.*
 import kotlinx.coroutines.launch
 
-/** style: CARD (floating, tinted), BAR (edge to edge) or MINIMAL (one thin row). */
 @Composable
 fun MiniPlayer(
     track: Track,
@@ -68,7 +67,7 @@ fun MiniPlayer(
             .background(Accent.copy(alpha = if (style == "CARD") 0.18f else 0f))
             .border(1.dp, Accent.copy(alpha = 0.35f))
             .pointerInput(Unit) {
-                // Follows the finger upwards and opens the player past a threshold.
+                
                 detectVerticalDragGestures(
                     onDragEnd = {
                         if (lift < -60f) expand()

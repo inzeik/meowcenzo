@@ -141,13 +141,13 @@ object LyricsExtractor {
                 else -> null
             }
         } catch (e: Throwable) {
-            // Throwable also covers OutOfMemoryError: missing lyrics must not crash the app.
+            
             Log.e(TAG, "extractEmbedded failed: ${e.message}")
             null
         }
     }
 
-    /** Reads only the FLAC comment block, never the audio or cover art. */
+    
     private fun extractFlacLyrics(file: File): String? {
         RandomAccessFile(file, "r").use { raf ->
             val magic = ByteArray(4)

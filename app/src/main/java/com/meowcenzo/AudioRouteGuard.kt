@@ -16,12 +16,6 @@ import androidx.core.content.ContextCompat
 import com.meowcenzo.data.Preferences
 import kotlin.math.abs
 
-/**
- * Keeps playback polite:
- *  - pauses when headphones or Bluetooth disconnect, and resumes when they come back
- *  - pauses for phone calls and other apps that need the speaker
- * The "route_guard" setting turns the headphone behaviour on or off.
- */
 class AudioRouteGuard(private val context: Context) {
     private val audio = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val prefs = Preferences(context)
@@ -29,13 +23,13 @@ class AudioRouteGuard(private val context: Context) {
 
     private val enabled get() = prefs.flag("route_guard", true)
 
-    // Headphone disconnect
+    
     private var pausedByRoute = false
     private var pausedPath: String? = null
     private var pausedPosition = 0L
     private var pausedAt = 0L
 
-    // Audio focus
+    
     private var hasFocus = false
     private var pausedByFocus = false
     private var focusRequest: AudioFocusRequest? = null
@@ -59,7 +53,7 @@ class AudioRouteGuard(private val context: Context) {
             if (addedDevices.none { it.isSink && it.type in HEADSET_TYPES }) return
             pausedByRoute = false
 
-            // Only resume if nothing changed since the disconnect: same song, same spot, within 10 minutes.
+            
             val recent = SystemClock.elapsedRealtime() - pausedAt < RESUME_WINDOW_MS
             val untouched = NativePlayer.getCurrentPath() == pausedPath &&
                     abs(NativePlayer.getPositionMs() - pausedPosition) < 2000L
@@ -70,13 +64,13 @@ class AudioRouteGuard(private val context: Context) {
     private val focusListener = AudioManager.OnAudioFocusChangeListener { change ->
         when (change) {
             AudioManager.AUDIOFOCUS_LOSS -> {
-                // Another app took over for good: pause and stay paused.
+                
                 hasFocus = false
                 pausedByFocus = false
                 if (NativePlayer.isPlaying()) NativePlayer.pause()
             }
             AudioManager.AUDIOFOCUS_LOSS_TRANSIENT -> {
-                // For example a phone call: pause now and carry on afterwards.
+                
                 if (NativePlayer.isPlaying()) {
                     NativePlayer.pause()
                     pausedByFocus = true
@@ -89,7 +83,7 @@ class AudioRouteGuard(private val context: Context) {
                     NativePlayer.resume()
                 }
             }
-            // AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK (short notification sounds): keep playing.
+            
         }
     }
 
@@ -101,7 +95,7 @@ class AudioRouteGuard(private val context: Context) {
         audio.registerAudioDeviceCallback(deviceCallback, handler)
     }
 
-    /** Asks for audio focus once playback is running. Safe to call as often as you like. */
+    
     fun ensureFocus() {
         if (hasFocus || !NativePlayer.isPlaying()) return
         val attributes = AudioAttributes.Builder()
@@ -127,14 +121,14 @@ class AudioRouteGuard(private val context: Context) {
     private companion object {
         const val RESUME_WINDOW_MS = 10 * 60 * 1000L
 
-        /** Wired headsets, Bluetooth audio, USB headsets and DACs. */
+        
         val HEADSET_TYPES = setOf(
             AudioDeviceInfo.TYPE_WIRED_HEADSET,
             AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
             AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
             AudioDeviceInfo.TYPE_USB_HEADSET,
             AudioDeviceInfo.TYPE_USB_DEVICE,
-            26 // TYPE_BLE_HEADSET, Android 12 and newer
+            26 
         )
     }
 }

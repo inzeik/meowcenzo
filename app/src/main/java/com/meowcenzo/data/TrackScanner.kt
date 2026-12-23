@@ -66,7 +66,7 @@ fun scanAudioFiles(context: Context): List<Track> {
         result.add(track)
     }
 
-    // 1. MediaStore Audio table
+    
     try {
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
@@ -149,7 +149,7 @@ fun scanAudioFiles(context: Context): List<Track> {
     } catch (_: Exception) {
     }
 
-    // 2. MediaStore Files table
+    
     try {
         val filesUri = MediaStore.Files.getContentUri("external")
         val projection = arrayOf(
@@ -215,7 +215,7 @@ fun scanAudioFiles(context: Context): List<Track> {
     } catch (_: Exception) {
     }
 
-    // 3. Direct folders
+    
     val directDirs = listOfNotNull(
         context.getExternalFilesDir(null),
         File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC).absolutePath),
@@ -293,9 +293,6 @@ fun readTrackMetadata(file: File): Track {
     }
 }
 
-/**
- * Reads exact duration directly from FLAC STREAMINFO or MP4/M4A/ALAC mvhd atom.
- */
 fun parseHeaderDurationMs(file: File): Long =
     rawHeaderDurationMs(file).takeIf { it in 1L..86_400_000L } ?: 0L
 
@@ -319,7 +316,7 @@ private fun parseFlacDurationMs(file: File): Long {
                 header[3] != 'C'.code.toByte()
             ) return 0L
 
-            // STREAMINFO payload bytes 18..25
+            
             val b18 = header[18].toLong() and 0xFF
             val b19 = header[19].toLong() and 0xFF
             val b20 = header[20].toLong() and 0xFF
@@ -331,7 +328,7 @@ private fun parseFlacDurationMs(file: File): Long {
 
             val sampleRate = (b18 shl 12) or (b19 shl 4) or ((b20 and 0xF0) ushr 4)
 
-            // 36 bits total samples: lower 4 bits of b21 + b22..b25
+            
             val totalSamples = ((b21 and 0x0F) shl 32) or
                     (b22 shl 24) or
                     (b23 shl 16) or
@@ -398,16 +395,16 @@ private fun parseMp4DurationMs(file: File): Long {
 
                         if (innerType == "mvhd") {
                             val version = raf.readUnsignedByte()
-                            raf.skipBytes(3) // flags
+                            raf.skipBytes(3) 
                             if (version == 1) {
-                                raf.skipBytes(16) // creation + modification
+                                raf.skipBytes(16) 
                                 val timescale = raf.readInt().toLong() and 0xFFFFFFFFL
                                 val duration = raf.readLong()
                                 if (timescale > 0L && duration > 0L) {
                                     return (duration * 1000L) / timescale
                                 }
                             } else {
-                                raf.skipBytes(8) // creation + modification
+                                raf.skipBytes(8) 
                                 val timescale = raf.readInt().toLong() and 0xFFFFFFFFL
                                 val duration = raf.readInt().toLong() and 0xFFFFFFFFL
                                 if (timescale > 0L && duration > 0L) {
@@ -498,7 +495,7 @@ fun detectCodecInfo(file: File): String {
                 }
             }
         } else if (ext == "M4A" || ext == "ALAC" || ext == "MP4") {
-            // Look for "alac" AudioSampleEntry to extract sampleRate & bitsPerSample
+            
             try {
                 RandomAccessFile(file, "r").use { raf ->
                     val buf = ByteArray(16384)
@@ -508,16 +505,16 @@ fun detectCodecInfo(file: File): String {
                         val alacIdx = content.indexOf("alac", ignoreCase = true)
                         if (alacIdx >= 0 && alacIdx + 28 < read) {
                             codecTag = "ALAC"
-                            // AudioSampleEntry after "alac" box header (4 size + 4 type = 8 bytes)
+                            
                             val entryStart = alacIdx + 4
                             if (entryStart + 28 <= read) {
-                                // samplesize at +18..19 from sample entry start
+                                
                                 val ssHi = buf[entryStart + 18].toInt() and 0xFF
                                 val ssLo = buf[entryStart + 19].toInt() and 0xFF
                                 val bits = (ssHi shl 8) or ssLo
                                 if (bits in 8..32) bitsPerSample = bits
 
-                                // samplerate at +24..27 (16.16 fixed point)
+                                
                                 val sr = ((buf[entryStart + 24].toInt() and 0xFF) shl 24) or
                                         ((buf[entryStart + 25].toInt() and 0xFF) shl 16) or
                                         ((buf[entryStart + 26].toInt() and 0xFF) shl 8) or

@@ -1,6 +1,5 @@
 package com.meowcenzo.data
 
-/** Terms shown on first launch and in Settings. Raise VERSION whenever the text changes, so users accept again. */
 object Legal {
     const val VERSION = 1
 

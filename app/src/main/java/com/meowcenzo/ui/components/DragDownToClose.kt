@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 
-/** The screen follows the finger down and closes past a threshold. */
 @Composable
 fun DragDownToClose(onClose: () -> Unit, content: @Composable () -> Unit) {
     var offset by remember { mutableFloatStateOf(0f) }

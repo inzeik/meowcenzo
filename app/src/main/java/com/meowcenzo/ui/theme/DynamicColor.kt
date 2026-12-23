@@ -4,7 +4,6 @@ import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import androidx.compose.ui.graphics.Color
 
-/** Picks the most vivid hue in the cover and tones it so cream text stays readable. */
 fun accentFrom(art: Bitmap?): Color {
     if (art == null) return DefaultAccent
     val small = Bitmap.createScaledBitmap(art, 32, 32, true)
@@ -22,9 +21,9 @@ fun accentFrom(art: Bitmap?): Color {
         sat[bin] += hsv[1] * w
     }
     val best = weight.indices.maxByOrNull { weight[it] } ?: return DefaultAccent
-    if (weight[best] < 4f) return DefaultAccent // grey or black covers
+    if (weight[best] < 4f) return DefaultAccent 
     val h = hue[best] / weight[best]
-    // Yellows and greens look brighter, so darken them more.
+    
     val value = if (h in 40f..200f) 0.60f else 0.82f
     return Color(AndroidColor.HSVToColor(floatArrayOf(h, (sat[best] / weight[best]).coerceIn(0.5f, 0.8f), value)))
 }

@@ -13,7 +13,6 @@ val SurfaceHighlight = Color(0xFF2E2426)
 val BorderColor = Color(0x14FFFFFF)
 val DefaultAccent = Color(0xFFDD383F)
 
-/** State-backed, so every screen recolours when the album art changes. */
 var Accent: Color by mutableStateOf(DefaultAccent)
 val TextPrimary = Color(0xFFF7EFE0)
 val TextSecondary = Color(0xFFBDB0A0)

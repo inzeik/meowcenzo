@@ -23,7 +23,7 @@ fun MeowLogo(modifier: Modifier = Modifier, animated: Boolean = true) {
         0f, 360f, infiniteRepeatable(tween(6000, easing = LinearEasing)), label = "spin"
     )
     Canvas(modifier) {
-        // White tile full size
+        
         drawRoundRect(
             Brush.linearGradient(
                 listOf(Color(0xFFF9F8F6), Color(0xFFEAE6DF)),
@@ -32,7 +32,7 @@ fun MeowLogo(modifier: Modifier = Modifier, animated: Boolean = true) {
             cornerRadius = CornerRadius(size.minDimension * 0.23f)
         )
 
-        // Art scaled to 0.78 inside the tile (same as adaptive icon)
+        
         val artScale = 0.78f
         val u = size.minDimension * 0.8f * artScale / 108f
         val ox = (size.width - 108f * u) / 2f

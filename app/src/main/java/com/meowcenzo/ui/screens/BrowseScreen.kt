@@ -24,7 +24,6 @@ import java.io.File
 
 private val tabs = listOf("ALBUMS", "ARTISTS", "FOLDERS")
 
-/** Albums, artists and folders, each opening into its songs. */
 @Composable
 fun BrowseScreen(viewModel: PlayerViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(0) }

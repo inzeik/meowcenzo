@@ -157,7 +157,7 @@ class PlaybackService : Service() {
                 startForeground(NOTIFICATION_ID, notif)
             }
         } catch (e: Exception) {
-            // e.g. ForegroundServiceStartNotAllowedException when restarted from the background.
+            
             android.util.Log.e("PlaybackService", "startForeground failed", e)
         }
     }
@@ -172,9 +172,9 @@ class PlaybackService : Service() {
             while (isActive) {
                 val active = NativePlayer.isActive()
                 if (!active && !NativePlayer.isPlaying()) {
-                    // A track change / seek briefly looks "idle". Only give up
-                    // the foreground service after ~2s of continuous silence,
-                    // otherwise Android may kill the app in the background.
+                    
+                    
+                    
                     idleTicks++
                     if (idleTicks >= 4) {
                         stopPlaybackService()
@@ -186,7 +186,7 @@ class PlaybackService : Service() {
                 idleTicks = 0
                 val path = NativePlayer.getCurrentPath()
                 val playing = NativePlayer.isPlaying()
-                // A jump means someone seeked inside the app, so refresh the seek bar.
+                
                 val pos = NativePlayer.getPositionMs()
                 val jumped = kotlin.math.abs(pos - lastPos) > 2000L
                 lastPos = pos

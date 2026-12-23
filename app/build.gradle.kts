@@ -99,13 +99,13 @@ dependencies {
     implementation(libs.androidx.compose.ui.tooling.preview)
     implementation(libs.androidx.compose.material3)
 
-    // Now Playing icons (ThumbUp, ThumbDown, Share, PlaylistAdd, QueueMusic, MoreHoriz, etc.)
+    
     implementation("androidx.compose.material:material-icons-extended")
 
-    // MediaStyle notification in PlaybackService.kt
+    
     implementation("androidx.media:media:1.8.0")
 
-    // Coroutines (delay, launch, Dispatchers.IO)
+    
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     testImplementation(libs.junit)

@@ -159,7 +159,7 @@ fun NowPlayingScreen(
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
         ) {
-            // ---------- STATIC ALBUM COVER + SMALL SHARP CODEC BOX ----------
+            
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -212,7 +212,7 @@ fun NowPlayingScreen(
                 )
             }
 
-            // ---------- BOTTOM SHEET ----------
+            
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -278,7 +278,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                // ---------- UNIFORM ACTION ROW ----------
+                
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -401,7 +401,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                // ---------- SHARP SLIDER + CENTER RED DOT TRIGGER ----------
+                
                 SleekSeekBar(
                     positionMs = displayPosMs,
                     durationMs = duration,
@@ -461,7 +461,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                // ---------- ALWAYS-VISIBLE LYRICS SECTION ----------
+                
                 LyricsSection(
                     parsed = parsedLyrics,
                     positionMs = displayPosMs,
@@ -473,7 +473,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                // ---------- SHARP SQUARE QUEUE / UP NEXT CARD ----------
+                
                 Surface(
                     shape = RoundedCornerShape(0.dp),
                     color = SurfaceCard,
@@ -553,7 +553,7 @@ fun NowPlayingScreen(
             }
         }
 
-        // ---------- CENTER RED DOT WHEN SEEKING ----------
+        
         AnimatedVisibility(
             visible = showSeekRedDot,
             enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.6f),
@@ -566,7 +566,7 @@ fun NowPlayingScreen(
             )
         }
 
-        // ---------- FULL-SCREEN LYRICS OVERLAY ----------
+        
         AnimatedVisibility(
             visible = showFullLyrics && parsedLyrics != null,
             enter = fadeIn(tween(200)) + slideInVertically { it / 4 },

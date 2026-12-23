@@ -27,7 +27,6 @@ import com.meowcenzo.data.Legal
 import com.meowcenzo.ui.components.MeowLogo
 import com.meowcenzo.ui.theme.*
 
-/** First-launch screen: the user must accept the terms and licence to continue. */
 @Composable
 fun TermsScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
     BackHandler { onDecline() }

@@ -55,7 +55,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
                 Line(Icons.Outlined.QueueMusic, name, "${viewModel.playlists[name]?.size ?: 0} songs") { open = name }
             }
         } else {
-            // `open` can flip to null (Back/Delete) before this lazy block re-runs; use the captured value.
+            
             val name = openName.orEmpty()
             val byPath = viewModel.allTracks.associateBy { it.path }
             val songs: List<Track> = paths.mapNotNull { byPath[it] }

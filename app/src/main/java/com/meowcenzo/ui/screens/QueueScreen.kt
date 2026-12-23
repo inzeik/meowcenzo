@@ -69,7 +69,7 @@ private fun QueueRow(viewModel: PlayerViewModel, track: Track, index: Int, motio
     var swipeX by remember { mutableFloatStateOf(0f) }
     val current = viewModel.currentTrack?.path == track.path
 
-    // The dragged row follows the finger; the others slide into place.
+    
     Box((if (dragY == 0f) motion else Modifier).zIndex(if (dragY != 0f) 1f else 0f).graphicsLayer { translationY = dragY }) {
         Row(
             Modifier

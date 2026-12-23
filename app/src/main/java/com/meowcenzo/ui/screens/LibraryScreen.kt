@@ -119,7 +119,7 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(horizontal = 14.dp)
         ) {
-            // Top bar
+            
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -166,7 +166,7 @@ fun LibraryScreen(
                 }
             }
 
-            // Stats strip
+            
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -185,7 +185,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Recently Played Rail
+            
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +252,7 @@ fun LibraryScreen(
                                 onClick = {
                                     val idx = recent.indexOfFirst { it.path == item.path }
                                     if (idx >= 0) {
-                                        // Plays and slides up MiniPlayer with sliding bar
+                                        
                                         viewModel.playTrackAt(idx, recent)
                                     }
                                 }
@@ -264,7 +264,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            // Tabs
+            
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -298,7 +298,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            // Sort & View + Lossless filter controls
+            
             if (viewModel.selectedTab == 0) {
                 Column {
                     AnimatedVisibility(visible = viewModel.showSearch) {
@@ -342,7 +342,7 @@ fun LibraryScreen(
                 }
             }
 
-            // Main content
+            
             AnimatedContent(
                 targetState = viewModel.selectedTab,
                 transitionSpec = {

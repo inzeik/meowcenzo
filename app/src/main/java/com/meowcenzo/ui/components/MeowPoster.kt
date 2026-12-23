@@ -16,7 +16,6 @@ private val Red = Color(0xFFC92A32)
 private val Ink = Color(0xFF100E0E)
 private val Cream = Color(0xFFE6D6B8)
 
-// layer: 0 = sound ribbons, 1 = girl, 2 = her headphones, 3 = cat
 private class Shape(val layer: Int, val color: Color, val d: String)
 
 private val art = listOf(
@@ -48,7 +47,6 @@ private val art = listOf(
     Shape(3, Red, "M710 735 C722 735 728 746 728 757 C728 770 720 780 710 780 C700 780 692 770 692 757 C692 746 698 735 710 735 Z M940 735 C952 735 958 746 958 757 C958 770 950 780 940 780 C930 780 922 770 922 757 C922 746 928 735 940 735 Z"),
 )
 
-/** Original three-tone poster: a girl and her cat listening to music, drawn on a 1000 x 1000 grid. */
 @Composable
 fun MeowPoster(modifier: Modifier = Modifier) {
     val paths = remember { art.map { it to PathParser().parsePathString(it.d).toPath() } }

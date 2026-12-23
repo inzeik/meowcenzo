@@ -13,7 +13,7 @@ data class TrackOverride(
 class Preferences(context: Context) {
     private val prefs = context.getSharedPreferences("meowcenzo_prefs", Context.MODE_PRIVATE)
 
-    /** Version of the terms the user accepted; 0 means none yet. */
+    
     var acceptedTermsVersion: Int
         get() = prefs.getInt("terms_version", 0)
         set(value) = prefs.edit().putInt("terms_version", value).apply()
@@ -100,20 +100,20 @@ class Preferences(context: Context) {
         set(value) = prefs.edit().putInt("sort_mode", value).apply()
 
     var viewMode: Int
-        get() = prefs.getInt("view_mode", 0) // 0 = LIST, 1 = GRID
+        get() = prefs.getInt("view_mode", 0) 
         set(value) = prefs.edit().putInt("view_mode", value).apply()
 
-    /** Folders whose songs are hidden from the library. */
+    
     var excludedFolders: Set<String>
         get() = prefs.getStringSet("excluded_folders", emptySet()) ?: emptySet()
         set(value) = prefs.edit().putStringSet("excluded_folders", value).apply()
 
-    /** Songs shorter than this are hidden (0 = show everything). */
+    
     var minDurationSec: Int
         get() = prefs.getInt("min_duration_sec", 0)
         set(value) = prefs.edit().putInt("min_duration_sec", value).apply()
 
-    /** Play count and last played time for every song. */
+    
     fun loadPlayStats(): Map<String, Pair<Int, Long>> {
         val raw = prefs.getString("play_stats_json", null) ?: return emptyMap()
         return try {
@@ -199,7 +199,7 @@ class Preferences(context: Context) {
         return map
     }
 
-    // ---------- Lyrics overrides per track path ----------
+    
     fun saveLyricsOverrides(map: Map<String, String>) {
         val root = JSONObject()
         for ((path, text) in map) {

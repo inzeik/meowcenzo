@@ -64,14 +64,14 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         prefs.put("route_guard", routeGuard)
     }
 
-    // Library filters
+    
     var excludedFolders by mutableStateOf(prefs.excludedFolders)
         private set
     var minDurationSec by mutableStateOf(prefs.minDurationSec)
         private set
     private var scannedTracks: List<Track> = emptyList()
 
-    /** Every folder that holds music, hidden or not, with its song count. */
+    
     var libraryFolders by mutableStateOf<List<Pair<String, Int>>>(emptyList())
         private set
 
@@ -98,7 +98,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         applyFilters()
     }
 
-    // Rescan on its own when music files are added, removed or changed.
+    
     private var rescanJob: Job? = null
     private val mediaObserver = object : ContentObserver(Handler(Looper.getMainLooper())) {
         override fun onChange(selfChange: Boolean) {
@@ -117,7 +117,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         )
     }
 
-    // Smart playlists
+    
     val smartListNames = listOf("RECENTLY ADDED", "MOST PLAYED", "NOT PLAYED IN 30 DAYS", "NEVER PLAYED")
 
     fun smartTracks(name: String): List<Track> {
@@ -135,7 +135,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showQueue by mutableStateOf(false)
     var showEqualizer by mutableStateOf(false)
 
-    // Appearance
+    
     var dynamicColor by mutableStateOf(prefs.flag("dynamic_color", true))
         private set
     var miniStyle by mutableStateOf(prefs.text("mini_style", "CARD"))
@@ -159,7 +159,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
     fun toggleMiniPrevious() { miniPrevious = !miniPrevious; prefs.put("mini_previous", miniPrevious) }
 
-    // Equaliser
+    
     var eqEnabled by mutableStateOf(prefs.flag("eq_on", false))
         private set
     var eqGains by mutableStateOf(
@@ -177,12 +177,12 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun applyEqualizer() {
-        // Fails only if the native library has not been rebuilt yet.
+        
         runCatching { NativePlayer.setEqualizer(eqEnabled, eqGains.joinToString(",")) }
             .onFailure { showToast("REBUILD THE AUDIO ENGINE") }
     }
 
-    // Queue
+    
     private fun updateQueue(queue: List<Track>) {
         activeQueue = queue
         NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
@@ -318,7 +318,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             }
         }
 
-    // M4A can hold AAC or ALAC, so the detected codec matters as well as the extension.
+    
     private fun isLossless(track: Track): Boolean =
         track.fileName.substringAfterLast('.', "").lowercase() in
                 setOf("flac", "wav", "aiff", "aif", "alac") ||
@@ -375,7 +375,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    /** Brings back the last queue, song and position, paused. */
+    
     private fun restoreSession() {
         if (currentTrack != null || NativePlayer.isActive()) return
         val path = prefs.lastTrackPath ?: return
@@ -401,7 +401,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }.map { applyOverrides(it) }
     }
 
-    // ---------- Lyrics loading & saving ----------
+    
     private fun parseLyricsText(raw: String): ParsedLyrics {
         val lrcLines = LyricsExtractor.parseLrc(raw)
         return if (lrcLines.isNotEmpty() && lrcLines.any { it.timestampMs > 0L }) {
@@ -470,7 +470,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // ---------- External URI playback ----------
+    
     private fun syncTrackDuration(path: String, realDurationMs: Long) {
         if (realDurationMs <= 0L) return
 
@@ -589,7 +589,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         if (queue.isEmpty() || index !in queue.indices) return
         val track = queue[index]
         activeQueue = queue
-        // The audio device is opened off the UI thread, so the app cannot freeze.
+        
         scope.launch {
             val ok = withContext(Dispatchers.IO) {
                 NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
@@ -941,7 +941,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    // A bad frame of state must never take the whole app down.
+                    
                     android.util.Log.e("PlayerViewModel", "poll iteration failed", e)
                 }
                 delay(250)
@@ -976,9 +976,9 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
             putExtra(PlaybackService.EXTRA_ARTIST, track.artist.uppercase())
             putExtra(PlaybackService.EXTRA_DURATION, track.durationMs)
         }
-        // From the background (screen off, track auto-advanced) a plain startService()
-        // throws IllegalStateException on Android 8+ unless the foreground service is
-        // already running. That used to crash the app at the end of a song.
+        
+        
+        
         try {
             app.startService(intent)
         } catch (e: Exception) {

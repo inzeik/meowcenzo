@@ -406,7 +406,7 @@ fun PlayerRoot(
             com.meowcenzo.ui.screens.DebugLogScreen(viewModel)
         }
 
-        // Album art drives the accent colour.
+        
         val playing = viewModel.currentTrack
         androidx.compose.runtime.LaunchedEffect(playing?.path, playing?.customCoverPath, viewModel.dynamicColor) {
             val target = if (viewModel.dynamicColor && playing != null) {

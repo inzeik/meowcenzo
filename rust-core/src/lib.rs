@@ -1,6 +1,4 @@
-//! meowcenzo native audio core: Symphonia decoding -> AAudio output.
-//! Fixes: ALAC 96 kHz sample rate from magic cookie, real duration, position by
-//! output frames, native log buffer + getLastError for in-app diagnostics.
+
 
 use std::collections::VecDeque;
 use std::ffi::c_void;
@@ -27,7 +25,6 @@ use symphonia::core::probe::Hint;
 use symphonia::core::units::{Time, TimeBase};
 use symphonia::default::{get_codecs, get_probe};
 
-// ---------- Raw AAudio FFI ----------
 #[repr(C)]
 struct AAudioStreamBuilder { _private: [u8; 0] }
 
@@ -72,7 +69,6 @@ const STALL_LIMIT_MS: u32 = 5000;
 const MAX_STREAM_REOPENS: u32 = 8;
 const MAX_PLAUSIBLE_MS: u64 = 86_400_000;
 
-// ---------- Global Player State ----------
 static PLAYING: AtomicBool = AtomicBool::new(false);
 static POSITION_MS: AtomicU64 = AtomicU64::new(0);
 static DURATION_MS: AtomicU64 = AtomicU64::new(0);
@@ -203,7 +199,6 @@ fn guarded<T>(default: T, f: impl FnOnce() -> T) -> T {
     }
 }
 
-// ---------- ALAC / MP4 header parsing ----------
 fn find_alac_cookie(b: &[u8]) -> Option<(u32, u32)> {
     if b.len() < 36 { return None; }
     for i in 4..b.len().saturating_sub(31) {
@@ -353,7 +348,6 @@ fn mp4_duration_ms(path: &str) -> u64 {
     0
 }
 
-// ---------- Stream helpers ----------
 fn try_open_stream(sample_rate: i32, channels: i32) -> Result<*mut AAudioStream, String> {
     if !(8000..=384_000).contains(&sample_rate) || channels < 1 {
         return Err(format!("invalid stream params {}Hz {}ch", sample_rate, channels));
@@ -481,7 +475,6 @@ fn drain_stream(stream: *mut AAudioStream, gen: u64) {
     }
 }
 
-// ---------- Queue helpers ----------
 fn random_index(len: usize, cur_idx: usize) -> usize {
     let t = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
@@ -509,7 +502,6 @@ fn compute_auto_next(ignore_repeat_one: bool) -> Option<usize> {
     else { None }
 }
 
-// ---------- Transport ----------
 fn teardown() {
     PLAYBACK_GEN.fetch_add(1, Ordering::SeqCst);
     let handle = ACTIVE.lock().take();
@@ -786,7 +778,6 @@ fn advance_locked(after_failure: bool) {
     stop_locked();
 }
 
-// ---------- Decode thread ----------
 fn run_session(mut ctx: DecodeCtx, stream_addr: usize) {
     let gen = ctx.gen;
     let mut stream = stream_addr as *mut AAudioStream;
@@ -982,7 +973,7 @@ fn decode_loop(
 
         let total_out_frames = out_stereo.len() / 2;
         if total_out_frames == 0 {
-            // Resample produced nothing (should not happen with valid rates).
+            
             continue;
         }
 
@@ -1040,7 +1031,6 @@ fn decode_loop(
     }
 }
 
-// ---------- JNI Functions ----------
 #[no_mangle]
 pub extern "system" fn Java_com_meowcenzo_NativePlayer_setEqualizer(
     mut env: JNIEnv<'_>,
