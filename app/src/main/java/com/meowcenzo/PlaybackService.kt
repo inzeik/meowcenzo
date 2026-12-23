@@ -238,7 +238,7 @@ class PlaybackService : Service() {
         val toggleLabel = if (isPlaying) "Pause" else "Play"
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_meow)
+            .setSmallIcon(R.drawable.ic_launcher_monochrome)
             .setContentTitle(title.ifEmpty { "meowcenzo" })
             .setContentText(artist.ifEmpty { "Offline Music Player" })
             .setContentIntent(contentIntent)
