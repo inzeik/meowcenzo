@@ -24,10 +24,32 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
     var renaming by remember { mutableStateOf(false) }
     val openName = open
     val paths = if (openName != null) viewModel.playlists[openName] else null
-    BackHandler(enabled = paths != null && !viewModel.nowPlayingExpanded && !viewModel.showSettings) { open = null }
+    var smart by remember { mutableStateOf<String?>(null) }
+    val smartSongs = remember(smart, viewModel.allTracks) { smart?.let { viewModel.smartTracks(it) }.orEmpty() }
+    BackHandler(enabled = (paths != null || smart != null) && !viewModel.nowPlayingExpanded && !viewModel.showSettings) {
+        if (smart != null) smart = null else open = null
+    }
 
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 140.dp)) {
-        if (paths == null) {
+        val smartName = smart
+        if (smartName != null) {
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton({ smart = null }) { Icon(Icons.Outlined.ArrowBack, "Back", tint = TextPrimary) }
+                    Text(smartName, Modifier.weight(1f), color = TextPrimary, maxLines = 1)
+                    IconButton({ viewModel.playTrackAt(0, smartSongs) }, enabled = smartSongs.isNotEmpty()) {
+                        Icon(Icons.Outlined.PlayArrow, "Play all", tint = Accent)
+                    }
+                }
+            }
+            if (smartSongs.isEmpty()) item { Line(Icons.Outlined.Info, "Nothing here yet", "Play some music and check back") {} }
+            itemsIndexed(smartSongs) { i, t ->
+                Line(Icons.Outlined.MusicNote, t.title, t.artist) { viewModel.playTrackAt(i, smartSongs) }
+            }
+        } else if (paths == null) {
+            items(viewModel.smartListNames) { n ->
+                Line(Icons.Outlined.AutoAwesome, n, "Updates automatically") { smart = n }
+            }
             item { Line(Icons.Outlined.Add, "New playlist", "Create a collection") { creating = true } }
             items(viewModel.playlists.keys.toList()) { name ->
                 Line(Icons.Outlined.QueueMusic, name, "${viewModel.playlists[name]?.size ?: 0} songs") { open = name }

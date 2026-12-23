@@ -103,7 +103,40 @@ class Preferences(context: Context) {
         get() = prefs.getInt("view_mode", 0) // 0 = LIST, 1 = GRID
         set(value) = prefs.edit().putInt("view_mode", value).apply()
 
+    /** Folders whose songs are hidden from the library. */
+    var excludedFolders: Set<String>
+        get() = prefs.getStringSet("excluded_folders", emptySet()) ?: emptySet()
+        set(value) = prefs.edit().putStringSet("excluded_folders", value).apply()
+
+    /** Songs shorter than this are hidden (0 = show everything). */
+    var minDurationSec: Int
+        get() = prefs.getInt("min_duration_sec", 0)
+        set(value) = prefs.edit().putInt("min_duration_sec", value).apply()
+
+    /** Play count and last played time for every song. */
+    fun loadPlayStats(): Map<String, Pair<Int, Long>> {
+        val raw = prefs.getString("play_stats_json", null) ?: return emptyMap()
+        return try {
+            val root = JSONObject(raw)
+            root.keys().asSequence().associateWith { key ->
+                val o = root.getJSONObject(key)
+                o.getInt("c") to o.getLong("t")
+            }
+        } catch (_: Exception) {
+            emptyMap()
+        }
+    }
+
+    private fun recordPlay(path: String) {
+        val stats = loadPlayStats().toMutableMap()
+        stats[path] = ((stats[path]?.first ?: 0) + 1) to System.currentTimeMillis()
+        val root = JSONObject()
+        stats.forEach { (p, v) -> root.put(p, JSONObject().put("c", v.first).put("t", v.second)) }
+        prefs.edit().putString("play_stats_json", root.toString()).apply()
+    }
+
     fun addRecent(path: String) {
+        recordPlay(path)
         val current = recentPaths.toMutableList()
         current.remove(path)
         current.add(0, path)

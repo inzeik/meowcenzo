@@ -398,6 +398,13 @@ fun PlayerRoot(
         ) {
             com.meowcenzo.ui.screens.EqualizerScreen(viewModel)
         }
+        AnimatedVisibility(
+            visible = viewModel.showDebugLog,
+            enter = fadeIn(),
+            exit = fadeOut()
+        ) {
+            com.meowcenzo.ui.screens.DebugLogScreen(viewModel)
+        }
 
         // Album art drives the accent colour.
         val playing = viewModel.currentTrack

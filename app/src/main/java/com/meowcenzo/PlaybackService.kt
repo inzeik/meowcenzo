@@ -51,9 +51,12 @@ class PlaybackService : Service() {
     private var durationMs: Long = 0L
 
     private lateinit var mediaSession: MediaSession
+    private lateinit var routeGuard: AudioRouteGuard
 
     override fun onCreate() {
         super.onCreate()
+        routeGuard = AudioRouteGuard(this)
+        routeGuard.start()
         createChannel()
         mediaSession = MediaSession(this, "meowcenzo").apply {
             setCallback(
@@ -96,6 +99,7 @@ class PlaybackService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        routeGuard.ensureFocus()
         when (intent?.action) {
             ACTION_START -> {
                 title = intent.getStringExtra(EXTRA_TITLE) ?: "meowcenzo"
@@ -315,6 +319,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        routeGuard.stop()
         pollJob?.cancel()
         scope.cancel()
         mediaSession.isActive = false

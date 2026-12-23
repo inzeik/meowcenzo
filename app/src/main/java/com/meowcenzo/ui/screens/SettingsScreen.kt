@@ -27,6 +27,7 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var sleep by remember { mutableStateOf(false) }
     var terms by remember { mutableStateOf(false) }
+    var folders by remember { mutableStateOf(false) }
     val version = remember {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     }
@@ -43,6 +44,10 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 if (viewModel.isSleepTimerActive) "%d min left".format((viewModel.sleepRemainingSec + 59) / 60) else "Off"
             ) { sleep = true }
             Setting(Icons.Outlined.Shuffle, "Shuffle", onOff(viewModel.shuffle)) { viewModel.toggleShuffle() }
+            Setting(
+                Icons.Outlined.Headphones, "Pause on disconnect",
+                if (viewModel.routeGuard) "On · resumes when headphones return" else "Off"
+            ) { viewModel.toggleRouteGuard() }
             Setting(Icons.Outlined.GraphicEq, "Equaliser", "10 bands · ${onOff(viewModel.eqEnabled)}") { viewModel.showEqualizer = true }
             Setting(Icons.Outlined.QueueMusic, "Gapless playback", "Always on for tracks with the same sample rate") {}
 
@@ -59,6 +64,14 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 if (viewModel.isScanning) "Scanning…" else "${viewModel.allTracks.size} songs found"
             ) { viewModel.scanLibrary() }
             Setting(Icons.Outlined.HighQuality, "Lossless only", onOff(viewModel.losslessOnly)) { viewModel.toggleLosslessOnly() }
+            Setting(
+                Icons.Outlined.FolderOff, "Hide folders",
+                if (viewModel.excludedFolders.isEmpty()) "None hidden" else "${viewModel.excludedFolders.size} hidden"
+            ) { folders = true }
+            Setting(
+                Icons.Outlined.Timer, "Hide short files",
+                if (viewModel.minDurationSec == 0) "Off" else "Under ${viewModel.minDurationSec} sec"
+            ) { viewModel.cycleMinDuration() }
             Setting(Icons.Outlined.History, "Clear recently played", "Removes the history list") { viewModel.clearRecent() }
 
             Header("App")
@@ -76,6 +89,7 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/inzeik/meowcenzo")))
                 }
             }
+            Setting(Icons.Outlined.BugReport, "Debug log", "Logs and crash info") { viewModel.showDebugLog = true }
             Setting(Icons.Outlined.Gavel, "Terms and licence", "Version ${com.meowcenzo.data.Legal.VERSION} · accepted") { terms = true }
             Setting(Icons.Outlined.Description, "Third-party licences", "Symphonia audio decoder (MPL 2.0)") {}
             Text(
@@ -84,6 +98,32 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 modifier = Modifier.padding(20.dp).align(Alignment.CenterHorizontally)
             )
         }
+    }
+    if (folders) {
+        AlertDialog(
+            onDismissRequest = { folders = false },
+            containerColor = SurfaceElevated,
+            title = { Text("HIDE FOLDERS", fontWeight = FontWeight.Bold) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    Text("Tick a folder to hide its songs.", color = TextSecondary, fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 8.dp))
+                    viewModel.libraryFolders.forEach { (folder, count) ->
+                        Row(
+                            Modifier.fillMaxWidth().clickable { viewModel.toggleFolder(folder) },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(folder in viewModel.excludedFolders, { viewModel.toggleFolder(folder) })
+                            Column {
+                                Text(folderLabel(folder), color = TextPrimary, fontSize = 14.sp)
+                                Text("$count songs", color = TextSecondary, fontSize = 11.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton({ folders = false }) { Text("DONE") } }
+        )
     }
     if (terms) {
         AlertDialog(
@@ -126,3 +166,8 @@ private fun Setting(icon: ImageVector, title: String, value: String, onClick: ()
     }
 }
 private fun onOff(on: Boolean) = if (on) "On" else "Off"
+
+private fun folderLabel(path: String): String {
+    val f = java.io.File(path)
+    return "${f.parentFile?.name.orEmpty()}/${f.name}".trimStart('/')
+}
