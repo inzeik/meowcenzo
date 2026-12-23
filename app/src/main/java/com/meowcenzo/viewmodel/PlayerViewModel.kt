@@ -118,17 +118,17 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     // Smart playlists
-    val smartListNames = listOf("Recently added", "Most played", "Not played in 30 days", "Never played")
+    val smartListNames = listOf("RECENTLY ADDED", "MOST PLAYED", "NOT PLAYED IN 30 DAYS", "NEVER PLAYED")
 
     fun smartTracks(name: String): List<Track> {
         val stats = prefs.loadPlayStats()
         val monthAgo = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1000
         fun plays(t: Track) = stats[t.path]?.first ?: 0
         fun last(t: Track) = stats[t.path]?.second ?: 0L
-        return when (name) {
-            "Recently added" -> allTracks.sortedByDescending { File(it.path).lastModified() }.take(50)
-            "Most played" -> allTracks.filter { plays(it) > 0 }.sortedByDescending { plays(it) }.take(50)
-            "Not played in 30 days" -> allTracks.filter { last(it) in 1 until monthAgo }.sortedBy { last(it) }
+        return when (name.uppercase()) {
+            "RECENTLY ADDED" -> allTracks.sortedByDescending { File(it.path).lastModified() }.take(50)
+            "MOST PLAYED" -> allTracks.filter { plays(it) > 0 }.sortedByDescending { plays(it) }.take(50)
+            "NOT PLAYED IN 30 DAYS" -> allTracks.filter { last(it) in 1 until monthAgo }.sortedBy { last(it) }
             else -> allTracks.filter { plays(it) == 0 }
         }
     }

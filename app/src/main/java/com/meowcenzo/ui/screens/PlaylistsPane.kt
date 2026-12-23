@@ -50,7 +50,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
             items(viewModel.smartListNames) { n ->
                 Line(Icons.Outlined.AutoAwesome, n, "Updates automatically") { smart = n }
             }
-            item { Line(Icons.Outlined.Add, "New playlist", "Create a collection") { creating = true } }
+            item { Line(Icons.Outlined.Add, "NEW PLAYLIST", "Create a collection") { creating = true } }
             items(viewModel.playlists.keys.toList()) { name ->
                 Line(Icons.Outlined.QueueMusic, name, "${viewModel.playlists[name]?.size ?: 0} songs") { open = name }
             }
@@ -79,7 +79,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
         }
     }
 
-    if (creating) NameDialog("New playlist", "", { creating = false }) { viewModel.createPlaylist(it) }
+    if (creating) NameDialog("NEW PLAYLIST", "", { creating = false }) { viewModel.createPlaylist(it) }
     if (renaming) NameDialog("Rename playlist", open.orEmpty(), { renaming = false }) {
         if (viewModel.renamePlaylist(open.orEmpty(), it)) open = it.trim()
     }
@@ -89,7 +89,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
 fun AddToPlaylistDialog(viewModel: PlayerViewModel, track: Track, onDismiss: () -> Unit) {
     var creating by remember { mutableStateOf(false) }
     if (creating) {
-        NameDialog("New playlist", "", onDismiss) {
+        NameDialog("NEW PLAYLIST", "", onDismiss) {
             viewModel.createPlaylist(it)
             viewModel.addTo(it.trim(), track.path)
         }
@@ -101,7 +101,7 @@ fun AddToPlaylistDialog(viewModel: PlayerViewModel, track: Track, onDismiss: () 
         title = { Text("Add to playlist") },
         text = {
             LazyColumn(Modifier.heightIn(max = 320.dp)) {
-                item { Line(Icons.Outlined.Add, "New playlist", "Create and add") { creating = true } }
+                item { Line(Icons.Outlined.Add, "NEW PLAYLIST", "Create and add") { creating = true } }
                 items(viewModel.playlists.keys.toList()) { name ->
                     Line(Icons.Outlined.QueueMusic, name, "${viewModel.playlists[name]?.size ?: 0} songs") {
                         viewModel.addTo(name, track.path)
