@@ -5,10 +5,10 @@
 **A hi-fi offline music player for Android**
 Lossless playback, gapless, equaliser, synced lyrics. No accounts, no ads, no internet.
 
-![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)
-![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
-![Rust](https://img.shields.io/badge/Audio_engine-Rust_%2B_Symphonia-orange?style=flat-square&logo=rust)
-![License](https://img.shields.io/badge/License-Personal_Use_Only-red?style=flat-square)
+[![Android](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/about/versions/oreo)
+[![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
+[![Rust](https://img.shields.io/badge/Audio_engine-Rust_%2B_Symphonia-orange?style=flat-square&logo=rust)](https://www.rust-lang.org)
+[![License](https://img.shields.io/badge/License-Personal_Use_Only-red?style=flat-square)](LICENSE)
 
 </div>
 
@@ -66,20 +66,20 @@ Each release includes `SHA256SUMS.txt` so you can check the download.
 
 <table align="center">
   <tr>
-    <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="100%" alt="Now playing" /></a><br /><sub>Now playing</sub></td>
-    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="100%" alt="Synced lyrics" /></a><br /><sub>Synced lyrics</sub></td>
+    <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="320" alt="Now playing" /></a></td>
+    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="320" alt="Synced lyrics" /></a></td>
   </tr>
   <tr>
-    <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="100%" alt="Library" /></a><br /><sub>Library</sub></td>
-    <td align="center"><a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="100%" alt="Playlists" /></a><br /><sub>Playlists</sub></td>
+    <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="320" alt="Library" /></a></td>
+    <td align="center"><a href="./screenshots/Library_Playlist.jpg"><img src="./screenshots/Library_Playlist.jpg" width="320" alt="Playlists" /></a></td>
   </tr>
   <tr>
-    <td align="center"><a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="100%" alt="Favourites" /></a><br /><sub>Favourites</sub></td>
-    <td align="center"><a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="100%" alt="Settings: playback" /></a><br /><sub>Settings: playback</sub></td>
+    <td align="center"><a href="./screenshots/Library_Favs.jpg"><img src="./screenshots/Library_Favs.jpg" width="320" alt="Favourites" /></a></td>
+    <td align="center"><a href="./screenshots/Settings_Playback.jpg"><img src="./screenshots/Settings_Playback.jpg" width="320" alt="Settings: playback" /></a></td>
   </tr>
   <tr>
-    <td align="center"><a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="100%" alt="Settings: appearance" /></a><br /><sub>Settings: appearance</sub></td>
-    <td align="center"><a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="100%" alt="Debug log" /></a><br /><sub>Debug log</sub></td>
+    <td align="center"><a href="./screenshots/Settings_Appearance.jpg"><img src="./screenshots/Settings_Appearance.jpg" width="320" alt="Settings: appearance" /></a></td>
+    <td align="center"><a href="./screenshots/Debug_Log.jpg"><img src="./screenshots/Debug_Log.jpg" width="320" alt="Debug log" /></a></td>
   </tr>
 </table>
 
@@ -95,35 +95,3 @@ graph TD
     RC -->|PCM| AO[Android AAudio]
     PS[PlaybackService] --> MS[MediaSession and notification]
     VM --> PS
-```
-
-| Part | Location |
-| :--- | :--- |
-| App and UI (Kotlin, Compose) | `app/` |
-| Audio engine (Rust) | `rust-core/` |
-| Native libraries | `app/src/main/jniLibs/` (arm64-v8a, x86_64) |
-
----
-
-## Privacy
-
-Meowcenzo does not collect, upload or share any data. It asks for:
-
-- **Music and audio access**, to list the songs on your device.
-- **Notifications**, for playback controls (optional).
-
-Playlists, likes and settings stay on your device.
-
----
-
-## License
-
-Copyright © 2026 Inzeik. All rights reserved.
-
-Meowcenzo is released under the [Meowcenzo Personal Use License](LICENSE). In short: use it on your own devices for personal purposes. You may not copy, modify, redistribute, sell or rebrand it, or use its name, logo or icon for another product.
-
-This is **not** open-source software. The source is available to read for reference only.
-
-Third-party components keep their own licences. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-For permission requests, open an issue on this repository.
