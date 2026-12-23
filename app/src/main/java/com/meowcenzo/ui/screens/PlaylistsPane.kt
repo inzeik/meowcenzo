@@ -36,7 +36,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
             item {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconButton({ smart = null }) { Icon(Icons.Outlined.ArrowBack, "Back", tint = TextPrimary) }
-                    Text(smartName, Modifier.weight(1f), color = TextPrimary, maxLines = 1)
+                    Text(smartName.uppercase(), Modifier.weight(1f), color = TextPrimary, maxLines = 1)
                     IconButton({ viewModel.playTrackAt(0, smartSongs) }, enabled = smartSongs.isNotEmpty()) {
                         Icon(Icons.Outlined.PlayArrow, "Play all", tint = Accent)
                     }
@@ -48,7 +48,7 @@ fun PlaylistsPane(viewModel: PlayerViewModel) {
             }
         } else if (paths == null) {
             items(viewModel.smartListNames) { n ->
-                Line(Icons.Outlined.AutoAwesome, n, "Updates automatically") { smart = n }
+                Line(Icons.Outlined.AutoAwesome, n.uppercase(), "Updates automatically") { smart = n }
             }
             item { Line(Icons.Outlined.Add, "NEW PLAYLIST", "Create a collection") { creating = true } }
             items(viewModel.playlists.keys.toList()) { name ->
