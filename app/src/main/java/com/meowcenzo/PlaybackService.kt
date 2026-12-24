@@ -276,6 +276,7 @@ class PlaybackService : Service() {
 
     private fun updateNotification() {
         val isPlaying = NativePlayer.isPlaying()
+        PlayerWidget.update(this, title, artist, isPlaying, NativePlayer.getCurrentPath())
         val state = if (isPlaying) {
             PlaybackState.STATE_PLAYING
         } else {
@@ -319,6 +320,7 @@ class PlaybackService : Service() {
     }
 
     override fun onDestroy() {
+        PlayerWidget.clear(this)
         routeGuard.stop()
         pollJob?.cancel()
         scope.cancel()
