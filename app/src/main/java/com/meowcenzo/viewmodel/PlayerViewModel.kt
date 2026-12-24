@@ -13,6 +13,7 @@ import android.provider.OpenableColumns
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
@@ -55,6 +56,88 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showSearch by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
     var showBrowse by mutableStateOf(false)
+
+    // Multi-select
+    val selectedPaths = mutableStateListOf<String>()
+    val selecting: Boolean get() = selectedPaths.isNotEmpty()
+
+    fun toggleSelected(path: String) {
+        if (path in selectedPaths) selectedPaths.remove(path) else selectedPaths.add(path)
+    }
+
+    fun clearSelection() = selectedPaths.clear()
+
+    fun selectAllVisible() {
+        selectedPaths.clear()
+        selectedPaths.addAll(filteredTracks.map { it.path })
+    }
+
+    fun selectedTracks(): List<Track> = allTracks.filter { it.path in selectedPaths }
+
+    // "Go to album / artist" opens Browse already inside that group.
+    var browseTab by mutableIntStateOf(0)
+    var browseKey by mutableStateOf<String?>(null)
+
+    fun openBrowse(tab: Int, key: String) {
+        browseTab = tab
+        browseKey = key
+        showBrowse = true
+    }
+
+    // Queue and playlist helpers for several songs at once
+    fun addToQueue(tracks: List<Track>) {
+        if (currentTrack == null || activeQueue.isEmpty()) {
+            playTrackAt(0, tracks)
+            return
+        }
+        val current = currentTrack?.path
+        val extra = tracks.filter { it.path != current }
+        updateQueue(activeQueue.filter { q -> extra.none { it.path == q.path } } + extra)
+        showToast("ADDED TO QUEUE")
+    }
+
+    fun playNextMany(tracks: List<Track>) {
+        if (currentTrack == null || activeQueue.isEmpty()) {
+            playTrackAt(0, tracks)
+            return
+        }
+        val current = currentTrack?.path
+        val extra = tracks.filter { it.path != current }
+        val rest = activeQueue.filter { q -> extra.none { it.path == q.path } }.toMutableList()
+        rest.addAll(rest.indexOfFirst { it.path == current } + 1, extra)
+        updateQueue(rest)
+        showToast("PLAYS NEXT")
+    }
+
+    fun addManyTo(name: String, paths: List<String>) {
+        val current = playlists[name] ?: return
+        updatePlaylists(playlists + (name to (current + paths.filter { it !in current })))
+        showToast("ADDED ${paths.size} TO ${name.uppercase()}")
+    }
+
+    // Undo messages
+    var undoMessage by mutableStateOf<String?>(null)
+        private set
+    private var undoAction: (() -> Unit)? = null
+    private var undoJob: Job? = null
+
+    fun showUndo(message: String, action: () -> Unit) {
+        undoAction = action
+        undoMessage = message
+        undoJob?.cancel()
+        undoJob = scope.launch {
+            delay(5000)
+            undoMessage = null
+            undoAction = null
+        }
+    }
+
+    fun performUndo() {
+        undoJob?.cancel()
+        undoAction?.invoke()
+        undoAction = null
+        undoMessage = null
+    }
     var showDebugLog by mutableStateOf(false)
     var routeGuard by mutableStateOf(prefs.flag("route_guard", true))
         private set
@@ -196,7 +279,10 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun removeFromQueue(track: Track) {
-        if (track.path != currentTrack?.path) updateQueue(activeQueue.filter { it.path != track.path })
+        if (track.path == currentTrack?.path) return
+        val before = activeQueue
+        updateQueue(activeQueue.filter { it.path != track.path })
+        showUndo("REMOVED FROM QUEUE") { updateQueue(before) }
     }
 
     fun playNext(track: Track) {
@@ -226,7 +312,11 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         return true
     }
 
-    fun deletePlaylist(name: String) = updatePlaylists(playlists - name)
+    fun deletePlaylist(name: String) {
+        val old = playlists[name] ?: return
+        updatePlaylists(playlists - name)
+        showUndo("PLAYLIST DELETED") { updatePlaylists(playlists + (name to old)) }
+    }
 
     fun addTo(name: String, path: String) {
         val current = playlists[name] ?: return
@@ -237,6 +327,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     fun removeFrom(name: String, path: String) {
         val current = playlists[name] ?: return
         updatePlaylists(playlists + (name to current - path))
+        showUndo("REMOVED FROM ${name.uppercase()}") { updatePlaylists(playlists + (name to current)) }
     }
     var isScanning by mutableStateOf(false)
 

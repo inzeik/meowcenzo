@@ -108,6 +108,7 @@ fun LibraryScreen(
     val recent = viewModel.recentTracks
 
     var editingTrack by remember { mutableStateOf<Track?>(null) }
+    var menuTrack by remember { mutableStateOf<Track?>(null) }
 
     Box(
         modifier = modifier
@@ -119,7 +120,7 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(horizontal = 14.dp)
         ) {
-            
+            // Top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -166,7 +167,7 @@ fun LibraryScreen(
                 }
             }
 
-            
+            // Stats strip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -185,7 +186,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            
+            // Recently Played Rail
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -252,7 +253,7 @@ fun LibraryScreen(
                                 onClick = {
                                     val idx = recent.indexOfFirst { it.path == item.path }
                                     if (idx >= 0) {
-                                        
+                                        // Plays and slides up MiniPlayer with sliding bar
                                         viewModel.playTrackAt(idx, recent)
                                     }
                                 }
@@ -264,7 +265,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            
+            // Tabs
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -298,7 +299,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            
+            // Sort & View + Lossless filter controls
             if (viewModel.selectedTab == 0) {
                 Column {
                     AnimatedVisibility(visible = viewModel.showSearch) {
@@ -342,7 +343,7 @@ fun LibraryScreen(
                 }
             }
 
-            
+            // Main content
             AnimatedContent(
                 targetState = viewModel.selectedTab,
                 transitionSpec = {
@@ -407,11 +408,17 @@ fun LibraryScreen(
                                                 track = track,
                                                 isCurrent = isCurrent,
                                                 isPlaying = isCurrent && viewModel.isPlaying,
-                                                modifier = Modifier.weight(1f),
+                                                modifier = Modifier.weight(1f).then(
+                                                    if (track.path in viewModel.selectedPaths) Modifier.border(2.dp, Accent) else Modifier
+                                                ),
                                                 onClick = {
-                                                    viewModel.playTrackAt(realIdx, list)
+                                                    if (viewModel.selecting) viewModel.toggleSelected(track.path)
+                                                    else viewModel.playTrackAt(realIdx, list)
                                                 },
-                                                onLongClick = { editingTrack = track }
+                                                onLongClick = {
+                                                    if (viewModel.selecting) viewModel.toggleSelected(track.path)
+                                                    else menuTrack = track
+                                                }
                                             )
                                         }
                                         if (rowItems.size == 1) {
@@ -422,23 +429,41 @@ fun LibraryScreen(
                             }
                         }
                         else -> {
-                            LazyColumn(
-                                modifier = Modifier.fillMaxSize(),
-                                verticalArrangement = Arrangement.spacedBy(4.dp),
-                                contentPadding = PaddingValues(top = 2.dp, bottom = if (viewModel.currentTrack != null) 118.dp else 20.dp)
-                            ) {
-                                itemsIndexed(list, key = { _, t -> t.path }) { idx, track ->
-                                    val isCurrent = track.path == viewModel.currentTrack?.path
-                                    TrackRow(
-                                        index = idx,
-                                        track = track,
-                                        isCurrent = isCurrent,
-                                        isPlaying = isCurrent && viewModel.isPlaying,
-                                        onClick = {
-                                            viewModel.playTrackAt(idx, list)
-                                        },
-                                        onLongClick = { editingTrack = track }
-                                    )
+                            val listState = androidx.compose.foundation.lazy.rememberLazyListState()
+                            Box(Modifier.fillMaxSize()) {
+                                LazyColumn(
+                                    state = listState,
+                                    modifier = Modifier.fillMaxSize(),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    contentPadding = PaddingValues(top = 2.dp, bottom = if (viewModel.currentTrack != null) 118.dp else 20.dp)
+                                ) {
+                                    itemsIndexed(list, key = { _, t -> t.path }) { idx, track ->
+                                        val isCurrent = track.path == viewModel.currentTrack?.path
+                                        Box(
+                                            Modifier.background(
+                                                if (track.path in viewModel.selectedPaths) Accent.copy(alpha = 0.18f)
+                                                else androidx.compose.ui.graphics.Color.Transparent
+                                            )
+                                        ) {
+                                            TrackRow(
+                                                index = idx,
+                                                track = track,
+                                                isCurrent = isCurrent,
+                                                isPlaying = isCurrent && viewModel.isPlaying,
+                                                onClick = {
+                                                    if (viewModel.selecting) viewModel.toggleSelected(track.path)
+                                                    else viewModel.playTrackAt(idx, list)
+                                                },
+                                                onLongClick = {
+                                                    if (viewModel.selecting) viewModel.toggleSelected(track.path)
+                                                    else menuTrack = track
+                                                }
+                                            )
+                                        }
+                                    }
+                                }
+                                if (tab == 0 && viewModel.sortLabel == "TITLE A-Z" && list.size > 30) {
+                                    com.meowcenzo.ui.components.AlphaScroller(list, listState, Modifier.fillMaxSize())
                                 }
                             }
                         }
@@ -446,6 +471,15 @@ fun LibraryScreen(
                 }
             }
         }
+    }
+
+    menuTrack?.let { track ->
+        com.meowcenzo.ui.components.SongMenu(
+            viewModel = viewModel,
+            track = track,
+            onEdit = { editingTrack = track },
+            onDismiss = { menuTrack = null }
+        )
     }
 
     editingTrack?.let { track ->

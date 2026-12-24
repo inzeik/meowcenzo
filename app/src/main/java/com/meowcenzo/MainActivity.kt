@@ -384,6 +384,17 @@ fun PlayerRoot(
             )
         }
 
+        com.meowcenzo.ui.components.SelectionBar(
+            viewModel,
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                .padding(bottom = if (viewModel.currentTrack != null) 112.dp else 0.dp)
+        )
+        com.meowcenzo.ui.components.UndoBar(
+            viewModel,
+            Modifier.align(androidx.compose.ui.Alignment.BottomCenter)
+                .padding(bottom = if (viewModel.currentTrack != null) 124.dp else 24.dp)
+        )
+
         AnimatedVisibility(
             visible = viewModel.showQueue,
             enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 3 } + fadeIn(),

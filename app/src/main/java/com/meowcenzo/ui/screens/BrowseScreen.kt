@@ -24,10 +24,15 @@ import java.io.File
 
 private val tabs = listOf("ALBUMS", "ARTISTS", "FOLDERS")
 
+/** Albums, artists and folders, each opening into its songs. */
 @Composable
 fun BrowseScreen(viewModel: PlayerViewModel) {
-    var tab by rememberSaveable { mutableIntStateOf(0) }
-    var openKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var tab by rememberSaveable { mutableIntStateOf(viewModel.browseTab) }
+    var openKey by rememberSaveable { mutableStateOf<String?>(viewModel.browseKey) }
+    LaunchedEffect(Unit) {
+        viewModel.browseTab = 0
+        viewModel.browseKey = null
+    }
     val all = viewModel.allTracks
     val groups = remember(all, tab) {
         all.groupBy {
