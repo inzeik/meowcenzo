@@ -14,7 +14,6 @@ import com.meowcenzo.data.Track
 import com.meowcenzo.ui.components.loadAlbumArt
 import com.meowcenzo.ui.theme.Accent
 
-/** Home screen widget: cover, title, artist, controls and the songs coming up next. */
 class PlayerWidgetProvider : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, appWidgetIds: IntArray) {
         val views = PlayerWidget.build(context)
@@ -23,7 +22,6 @@ class PlayerWidgetProvider : AppWidgetProvider() {
     }
 }
 
-/** Keeps the widget in step with playback. PlaybackService and the ViewModel call into this. */
 object PlayerWidget {
     class Row(val index: Int, val title: String, val artist: String)
 
@@ -50,7 +48,7 @@ object PlayerWidget {
         if (path != artPath) {
             artPath = path
             art = null
-            // Decode the cover off the main thread, then refresh again.
+            
             Thread {
                 val cover = path?.let { runCatching { loadAlbumArt(it) }.getOrNull() }?.let(::shrink)
                 if (artPath == path) {
@@ -62,7 +60,7 @@ object PlayerWidget {
         refresh(app)
     }
 
-    /** Tells the widget which songs are in the queue, so it can list what comes next. */
+    
     fun setQueue(context: Context, tracks: List<Track>) {
         queue = tracks.map { Item(it.path, it.title, it.artist) }
         refresh(context.applicationContext)
@@ -76,7 +74,7 @@ object PlayerWidget {
         refresh(context.applicationContext)
     }
 
-    /** The songs after the current one. Each row keeps its position in the queue. */
+    
     fun upNext(): List<Row> {
         val items = queue
         val current = items.indexOfFirst { it.path == data.path }
@@ -132,7 +130,7 @@ object PlayerWidget {
         views.setOnClickPendingIntent(R.id.widget_root, open)
         views.setOnClickPendingIntent(R.id.widget_art, open)
 
-        // With nothing playing there is no player to control, so the buttons open the app.
+        
         fun control(viewId: Int, action: String, code: Int) {
             val pending = if (d.active) {
                 PendingIntent.getService(
@@ -145,7 +143,7 @@ object PlayerWidget {
         control(R.id.widget_play, PlaybackService.ACTION_TOGGLE, 2)
         control(R.id.widget_next, PlaybackService.ACTION_NEXT, 3)
 
-        // The song list. Rows fill in their own queue position when tapped.
+        
         views.setRemoteAdapter(R.id.widget_list, Intent(context, PlayerWidgetService::class.java))
         views.setEmptyView(R.id.widget_list, R.id.widget_empty)
         val mutable = if (Build.VERSION.SDK_INT >= 31) PendingIntent.FLAG_MUTABLE else 0

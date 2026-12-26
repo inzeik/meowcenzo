@@ -38,8 +38,6 @@ import com.meowcenzo.ui.theme.*
 import com.meowcenzo.viewmodel.PlayerViewModel
 import kotlinx.coroutines.launch
 
-// ---------------------------------------------------------------- long-press menu
-
 @Composable
 fun SongMenu(viewModel: PlayerViewModel, track: Track, onEdit: () -> Unit, onDismiss: () -> Unit) {
     var adding by remember { mutableStateOf(false) }
@@ -83,7 +81,6 @@ private fun MenuRow(icon: ImageVector, label: String, onClick: () -> Unit) {
     }
 }
 
-/** Adds one or many songs to a playlist, or to a new one. */
 @Composable
 fun AddToPlaylistsDialog(
     viewModel: PlayerViewModel,
@@ -136,8 +133,6 @@ fun AddToPlaylistsDialog(
     )
 }
 
-// ---------------------------------------------------------------- multi-select
-
 @Composable
 fun SelectionBar(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     var adding by remember { mutableStateOf(false) }
@@ -180,8 +175,6 @@ fun SelectionBar(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     }
 }
 
-// ---------------------------------------------------------------- undo
-
 @Composable
 fun UndoBar(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     val message = viewModel.undoMessage
@@ -205,14 +198,11 @@ fun UndoBar(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     }
 }
 
-// ---------------------------------------------------------------- A-Z scroller
-
 private fun letterOf(title: String): Char {
     val c = title.trim().firstOrNull()?.uppercaseChar() ?: '#'
     return if (c in 'A'..'Z') c else '#'
 }
 
-/** Fast scroller for a list sorted by title A-Z. Drag along the letters to jump. */
 @Composable
 fun AlphaScroller(tracks: List<Track>, state: LazyListState, modifier: Modifier = Modifier) {
     val scope = rememberCoroutineScope()

@@ -57,7 +57,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showSettings by mutableStateOf(false)
     var showBrowse by mutableStateOf(false)
 
-    // Fades and volume levelling
+    
     var fadeSec by mutableIntStateOf(prefs.text("fade_sec", "0").toIntOrNull() ?: 0)
         private set
     var gainMode by mutableIntStateOf(prefs.text("gain_mode", "0").toIntOrNull() ?: 0)
@@ -82,7 +82,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    // Multi-select
+    
     val selectedPaths = mutableStateListOf<String>()
     val selecting: Boolean get() = selectedPaths.isNotEmpty()
 
@@ -99,7 +99,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun selectedTracks(): List<Track> = allTracks.filter { it.path in selectedPaths }
 
-    // "Go to album / artist" opens Browse already inside that group.
+    
     var browseTab by mutableIntStateOf(0)
     var browseKey by mutableStateOf<String?>(null)
 
@@ -109,7 +109,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         showBrowse = true
     }
 
-    // Queue and playlist helpers for several songs at once
+    
     fun addToQueue(tracks: List<Track>) {
         if (currentTrack == null || activeQueue.isEmpty()) {
             playTrackAt(0, tracks)
@@ -140,7 +140,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         showToast("ADDED ${paths.size} TO ${name.uppercase()}")
     }
 
-    // Undo messages
+    
     var undoMessage by mutableStateOf<String?>(null)
         private set
     private var undoAction: (() -> Unit)? = null

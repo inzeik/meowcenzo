@@ -4,10 +4,10 @@ use symphonia::core::meta::{Tag, Value};
 use symphonia::core::probe::ProbedMetadata;
 
 static FADE_MS: AtomicU64 = AtomicU64::new(0);
-static GAIN_MODE: AtomicU32 = AtomicU32::new(0); // 0 = Off, 1 = Track, 2 = Album
+static GAIN_MODE: AtomicU32 = AtomicU32::new(0); 
 
-static TRACK_GAIN_DB: AtomicU32 = AtomicU32::new(0); // f32 as u32 bits
-static ALBUM_GAIN_DB: AtomicU32 = AtomicU32::new(0); // f32 as u32 bits
+static TRACK_GAIN_DB: AtomicU32 = AtomicU32::new(0); 
+static ALBUM_GAIN_DB: AtomicU32 = AtomicU32::new(0); 
 
 pub fn set_fade_ms(ms: u64) {
     FADE_MS.store(ms, Ordering::SeqCst);
@@ -94,7 +94,7 @@ impl Default for Leveller {
             _ => 0.0,
         };
 
-        // Convert dB gain to linear amplitude multiplier
+        
         let gain_factor = if gain_db != 0.0 {
             10.0f32.powf(gain_db.clamp(-24.0, 12.0) / 20.0)
         } else {
@@ -119,7 +119,7 @@ impl Leveller {
             return;
         }
 
-        // Apply gain factor and fading
+        
         for f in 0..num_frames {
             let sample_ms = current_ms;
 
