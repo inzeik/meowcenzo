@@ -1,17 +1,12 @@
-use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, Ordering};
 use symphonia::core::formats::FormatReader;
 use symphonia::core::meta::{Tag, Value};
 use symphonia::core::probe::ProbedMetadata;
 
-static FADE_MS: AtomicU64 = AtomicU64::new(0);
-static GAIN_MODE: AtomicU32 = AtomicU32::new(0); 
+static GAIN_MODE: AtomicU32 = AtomicU32::new(0);
 
 static TRACK_GAIN_DB: AtomicU32 = AtomicU32::new(0); 
 static ALBUM_GAIN_DB: AtomicU32 = AtomicU32::new(0); 
-
-pub fn set_fade_ms(ms: u64) {
-    FADE_MS.store(ms, Ordering::SeqCst);
-}
 
 pub fn set_gain_mode(mode: u32) {
     GAIN_MODE.store(mode, Ordering::SeqCst);
@@ -78,14 +73,11 @@ fn parse_gain_db(s: &str) -> Option<f32> {
 }
 
 pub struct Leveller {
-    fade_ms: u64,
-    gain_mode: u32,
     gain_factor: f32,
 }
 
 impl Default for Leveller {
     fn default() -> Self {
-        let fade_ms = FADE_MS.load(Ordering::SeqCst);
         let gain_mode = GAIN_MODE.load(Ordering::SeqCst);
 
         let gain_db = match gain_mode {
@@ -94,7 +86,6 @@ impl Default for Leveller {
             _ => 0.0,
         };
 
-        
         let gain_factor = if gain_db != 0.0 {
             10.0f32.powf(gain_db.clamp(-24.0, 12.0) / 20.0)
         } else {
@@ -102,44 +93,27 @@ impl Default for Leveller {
         };
 
         Self {
-            fade_ms,
-            gain_mode,
             gain_factor,
         }
     }
 }
 
 impl Leveller {
-    pub fn process(&mut self, stereo_samples: &mut [f32], current_ms: u64, duration_ms: u64) {
-        let fade_ms = self.fade_ms;
+    pub fn process(&mut self, stereo_samples: &mut [f32], _current_ms: u64, _duration_ms: u64) {
         let gain_factor = self.gain_factor;
+        if gain_factor == 1.0 {
+            return;
+        }
 
         let num_frames = stereo_samples.len() / 2;
         if num_frames == 0 {
             return;
         }
 
-        
         for f in 0..num_frames {
-            let sample_ms = current_ms;
-
-            let mut fade = 1.0f32;
-
-            if fade_ms > 0 {
-                if sample_ms < fade_ms {
-                    fade = (sample_ms as f32 / fade_ms as f32).clamp(0.0, 1.0);
-                } else if duration_ms > fade_ms && sample_ms > (duration_ms - fade_ms) {
-                    let remaining = duration_ms.saturating_sub(sample_ms);
-                    fade = (remaining as f32 / fade_ms as f32).clamp(0.0, 1.0);
-                }
-            }
-
-            let mult = gain_factor * fade;
-            if mult != 1.0 {
-                let idx = f * 2;
-                stereo_samples[idx] = (stereo_samples[idx] * mult).clamp(-1.0, 1.0);
-                stereo_samples[idx + 1] = (stereo_samples[idx + 1] * mult).clamp(-1.0, 1.0);
-            }
+            let idx = f * 2;
+            stereo_samples[idx] = (stereo_samples[idx] * gain_factor).clamp(-1.0, 1.0);
+            stereo_samples[idx + 1] = (stereo_samples[idx + 1] * gain_factor).clamp(-1.0, 1.0);
         }
     }
 }

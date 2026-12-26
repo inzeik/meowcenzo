@@ -46,10 +46,6 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
             ) { sleep = true }
             Setting(Icons.Outlined.Shuffle, "Shuffle", onOff(viewModel.shuffle)) { viewModel.toggleShuffle() }
             Setting(
-                Icons.Outlined.Waves, "Fade between songs",
-                if (viewModel.fadeSec == 0) "Off" else "${viewModel.fadeSec} sec out, then in"
-            ) { viewModel.cycleFade() }
-            Setting(
                 Icons.Outlined.Tune, "Volume levelling",
                 when (viewModel.gainMode) {
                     0 -> "Off"

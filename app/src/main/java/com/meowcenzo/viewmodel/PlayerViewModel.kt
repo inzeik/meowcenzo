@@ -59,16 +59,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showOutputInfo by mutableStateOf(false)
 
     
-    var fadeSec by mutableIntStateOf(prefs.text("fade_sec", "0").toIntOrNull() ?: 0)
-        private set
     var gainMode by mutableIntStateOf(prefs.text("gain_mode", "0").toIntOrNull() ?: 0)
         private set
-
-    fun cycleFade() {
-        fadeSec = when (fadeSec) { 0 -> 2; 2 -> 4; 4 -> 6; 6 -> 10; else -> 0 }
-        prefs.put("fade_sec", fadeSec.toString())
-        applyLevelling()
-    }
 
     fun cycleGainMode() {
         gainMode = (gainMode + 1) % 3
@@ -78,7 +70,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun applyLevelling() {
         runCatching {
-            NativePlayer.setFadeMs(fadeSec * 1000)
             NativePlayer.setGainMode(gainMode)
         }
     }

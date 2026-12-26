@@ -1063,15 +1063,6 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_setEqualizer(
 }
 
 #[no_mangle]
-pub extern "system" fn Java_com_meowcenzo_NativePlayer_setFadeMs(
-    _env: JNIEnv<'_>,
-    _class: JClass<'_>,
-    ms: jint,
-) {
-    levelling::set_fade_ms(ms.max(0) as u64);
-}
-
-#[no_mangle]
 pub extern "system" fn Java_com_meowcenzo_NativePlayer_setGainMode(
     _env: JNIEnv<'_>,
     _class: JClass<'_>,
