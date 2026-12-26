@@ -1,8 +1,8 @@
 <div align="center">
 
-# Meowcenzo
+# MEOWCENZO
 
-### An offline music player for Android
+### AN OFFLINE MUSIC PLAYER FOR ANDROID
 
 Lossless audio, synced lyrics, and a clean music library. Entirely offline.
 
@@ -11,13 +11,13 @@ Lossless audio, synced lyrics, and a clean music library. Entirely offline.
 [![Audio engine](https://img.shields.io/badge/Audio-Rust-orange?style=flat-square&logo=rust&logoColor=white)](https://www.rust-lang.org)
 [![License](https://img.shields.io/badge/License-Personal_Use-red?style=flat-square)](LICENSE)
 
-**No accounts · No ads · No internet access**
+**NO ACCOUNTS · NO ADS · NO INTERNET ACCESS**
 
 </div>
 
 ---
 
-## 📥 Download
+## 📥 DOWNLOAD
 
 Get the latest APK from [GitHub Releases](https://github.com/inzeik/meowcenzo/releases/latest).
 
@@ -31,7 +31,7 @@ Get the latest APK from [GitHub Releases](https://github.com/inzeik/meowcenzo/re
 
 ---
 
-## 📱 Screenshots
+## 📱 SCREENSHOTS
 
 <table align="center">
   <tr>
@@ -46,18 +46,18 @@ Get the latest APK from [GitHub Releases](https://github.com/inzeik/meowcenzo/re
 
 ---
 
-## ✨ Features
+## ✨ FEATURES
 
-- **Hi-Fi Audio Core:** Rust Symphonia decoding supporting FLAC, ALAC, WAV, AIFF, MP3, AAC, OGG, and Opus with gapless playback, 10-band equalizer, and ReplayGain volume levelling.
-- **Organized Library:** Fast A–Z scroller, lossless filter, multi-select batch actions, and smart lists (`RECENTLY ADDED`, `MOST PLAYED`, `NOT PLAYED IN 30 DAYS`, `NEVER PLAYED`).
-- **Playlists & M3U:** Custom playlist management with M3U/M3U8 import and export.
-- **Synced Lyrics:** Real-time synchronized lyrics highlighting with tap-to-seek.
-- **Home Screen Widget:** Interactive widget with cover art, playback controls, and UP NEXT queue list.
-- **Data & Safety:** JSON backup/restore for settings and playlists, audio output info inspector, and zero internet permission.
+- **HI-FI AUDIO CORE:** Rust Symphonia decoding supporting FLAC, ALAC, WAV, AIFF, MP3, AAC, OGG, and Opus with gapless playback, 10-band equalizer, and ReplayGain volume levelling.
+- **ORGANIZED LIBRARY:** Fast A–Z scroller, lossless filter, multi-select batch actions, and smart lists (`RECENTLY ADDED`, `MOST PLAYED`, `NOT PLAYED IN 30 DAYS`, `NEVER PLAYED`).
+- **PLAYLISTS & M3U:** Custom playlist management with M3U/M3U8 import and export.
+- **SYNCED LYRICS:** Real-time synchronized lyrics highlighting with tap-to-seek.
+- **HOME SCREEN WIDGET:** Interactive widget with cover art, playback controls, and UP NEXT queue list.
+- **DATA & SAFETY:** JSON backup/restore for settings and playlists, audio output info inspector, and zero internet permission.
 
 ---
 
-## 🛠️ Build from Source
+## 🛠️ BUILD FROM SOURCE
 
 ```bash
 rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
@@ -72,7 +72,7 @@ cd ..
 
 ---
 
-## 🔒 Privacy & License
+## 🔒 PRIVACY & LICENSE
 
-- **Privacy:** 100% offline. No telemetry, tracking, or network requests.
-- **License:** Distributed under the [Meowcenzo Personal Use License](LICENSE). Source code is available for reference only.
+- **PRIVACY:** 100% offline. No telemetry, tracking, or network requests.
+- **LICENSE:** Distributed under the [Meowcenzo Personal Use License](LICENSE). Source code is available for reference only.
