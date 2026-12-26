@@ -15,6 +15,9 @@ use jni::JNIEnv;
 use jni::objects::{JClass, JString};
 use jni::sys::{jboolean, jint, jlong, jstring, JNI_FALSE, JNI_TRUE};
 use parking_lot::Mutex;
+mod levelling;
+use levelling::Leveller;
+
 use symphonia::core::audio::SampleBuffer;
 use symphonia::core::codecs::{Decoder, DecoderOptions};
 use symphonia::core::errors::Error as SymError;
@@ -606,6 +609,8 @@ fn open_source(path: &str, offset_ms: u64) -> Result<Source, String> {
         .map_err(|e| format!("probe: {e}"))?;
 
     let mut format = probed.format;
+    let mut probed_meta = probed.metadata;
+    levelling::remember_gains(&mut format, &mut probed_meta);
     let track = format.default_track().ok_or("no default track")?;
     let track_id = track.id;
     let time_base = track.codec_params.time_base;
@@ -864,6 +869,7 @@ fn decode_loop(
     running: &mut bool,
     eq: &mut Equalizer,
 ) -> EndReason {
+    let mut leveller = Leveller::default();
     let gen = ctx.gen;
     let stream_rate = ctx.stream_rate.max(1);
     let mut sample_buf: Option<SampleBuffer<f32>> = None;
@@ -912,6 +918,7 @@ fn decode_loop(
         };
 
         if packet.track_id() != ctx.track_id { continue; }
+        let packet_ts = packet.ts();
 
         let decoded = match ctx.decoder.decode(&packet) {
             Ok(d) => { decode_err_streak = 0; d }
@@ -970,6 +977,11 @@ fn decode_loop(
         let ratio = in_rate / stream_rate as f64;
         let mut out_stereo = to_output_rate(stereo, in_frames, ratio, &mut resample_pos);
         eq.process(&mut out_stereo, stream_rate as f32);
+        leveller.process(
+            &mut out_stereo,
+            ts_to_ms(packet_ts, ctx.time_base, ctx.file_rate),
+            DURATION_MS.load(Ordering::SeqCst),
+        );
 
         let total_out_frames = out_stereo.len() / 2;
         if total_out_frames == 0 {
@@ -1048,6 +1060,24 @@ pub extern "system" fn Java_com_meowcenzo_NativePlayer_setEqualizer(
         *EQ.lock() = (enabled != 0, bands);
         EQ_VERSION.fetch_add(1, Ordering::Release);
     })
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_setFadeMs(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    ms: jint,
+) {
+    levelling::set_fade_ms(ms.max(0) as u64);
+}
+
+#[no_mangle]
+pub extern "system" fn Java_com_meowcenzo_NativePlayer_setGainMode(
+    _env: JNIEnv<'_>,
+    _class: JClass<'_>,
+    mode: jint,
+) {
+    levelling::set_gain_mode(mode.max(0) as u32);
 }
 
 static INIT: Once = Once::new();

@@ -7,6 +7,8 @@ object NativePlayer {
 
     external fun init()
     external fun setEqualizer(enabled: Boolean, gains: String)
+    external fun setFadeMs(ms: Int)
+    external fun setGainMode(mode: Int)
 
     @Volatile
     private var initialized = false

@@ -34,6 +34,8 @@ class PlaybackService : Service() {
         const val ACTION_NEXT = "com.meowcenzo.action.NEXT"
         const val ACTION_PREV = "com.meowcenzo.action.PREV"
         const val ACTION_STOP = "com.meowcenzo.action.STOP"
+        const val ACTION_PLAY_INDEX = "com.meowcenzo.action.PLAY_INDEX"
+        const val EXTRA_INDEX = "extra_index"
 
         const val EXTRA_TITLE = "extra_title"
         const val EXTRA_ARTIST = "extra_artist"
@@ -130,6 +132,15 @@ class PlaybackService : Service() {
             ACTION_PREV -> {
                 NativePlayer.previous()
                 updateNotification()
+            }
+            ACTION_PLAY_INDEX -> {
+                val index = intent.getIntExtra(EXTRA_INDEX, -1)
+                if (index >= 0) {
+                    Thread {
+                        NativePlayer.playIndex(index, 0L)
+                        android.os.Handler(android.os.Looper.getMainLooper()).post { updateNotification() }
+                    }.start()
+                }
             }
             ACTION_STOP -> {
                 NativePlayer.stop()

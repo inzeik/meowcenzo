@@ -57,6 +57,31 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showSettings by mutableStateOf(false)
     var showBrowse by mutableStateOf(false)
 
+    // Fades and volume levelling
+    var fadeSec by mutableIntStateOf(prefs.text("fade_sec", "0").toIntOrNull() ?: 0)
+        private set
+    var gainMode by mutableIntStateOf(prefs.text("gain_mode", "0").toIntOrNull() ?: 0)
+        private set
+
+    fun cycleFade() {
+        fadeSec = when (fadeSec) { 0 -> 2; 2 -> 4; 4 -> 6; 6 -> 10; else -> 0 }
+        prefs.put("fade_sec", fadeSec.toString())
+        applyLevelling()
+    }
+
+    fun cycleGainMode() {
+        gainMode = (gainMode + 1) % 3
+        prefs.put("gain_mode", gainMode.toString())
+        applyLevelling()
+    }
+
+    private fun applyLevelling() {
+        runCatching {
+            NativePlayer.setFadeMs(fadeSec * 1000)
+            NativePlayer.setGainMode(gainMode)
+        }
+    }
+
     // Multi-select
     val selectedPaths = mutableStateListOf<String>()
     val selecting: Boolean get() = selectedPaths.isNotEmpty()
@@ -267,6 +292,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
 
     
     private fun updateQueue(queue: List<Track>) {
+        com.meowcenzo.PlayerWidget.setQueue(getApplication(), queue)
         activeQueue = queue
         NativePlayer.setPlaylist(queue.joinToString("\n") { it.path })
         currentIndex = queue.indexOfFirst { it.path == currentTrack?.path }
@@ -419,6 +445,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         NativePlayer.setShuffle(shuffle)
         NativePlayer.setRepeatMode(repeatMode)
         applyEqualizer()
+        applyLevelling()
         rebuildRecent()
         scanLibrary()
         startPolling()
@@ -696,6 +723,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
                 prefs.lastTrackPath = track.path
                 prefs.lastPositionMs = startMs
                 prefs.queuePaths = queue.map { it.path }
+                com.meowcenzo.PlayerWidget.setQueue(getApplication(), queue)
                 prefs.addRecent(track.path)
                 rebuildRecent()
                 loadLyricsFor(track.path)
