@@ -39,8 +39,11 @@ Get the latest APK from [GitHub Releases](https://github.com/inzeik/meowcenzo/re
     <td align="center"><a href="./screenshots/now_playing_screen.png"><img src="./screenshots/now_playing_screen.png" width="260" alt="Now playing" /></a><br /><sub>Now playing</sub></td>
   </tr>
   <tr>
+    <td align="center"><a href="./screenshots/widget_screen.png"><img src="./screenshots/widget_screen.png" width="260" alt="Widget" /></a><br /><sub>Widget</sub></td>
     <td align="center"><a href="./screenshots/Setting_Playback.png"><img src="./screenshots/Setting_Playback.png" width="260" alt="Settings" /></a><br /><sub>Settings</sub></td>
-    <td align="center"><a href="./screenshots/Setting_Appearance.png"><img src="./screenshots/Setting_Appearance.png" width="260" alt="Audio output" /></a><br /><sub>Audio output</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="2"><a href="./screenshots/Setting_Appearance.png"><img src="./screenshots/Setting_Appearance.png" width="260" alt="Audio output" /></a><br /><sub>Audio output</sub></td>
   </tr>
 </table>
 
