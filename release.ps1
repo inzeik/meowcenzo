@@ -1,5 +1,5 @@
 # Builds the signed release APKs and prepares them for GitHub.
-# Usage (from the project root):  .\release.ps1 -Version 1.0.0
+# Usage (from the project root):  .\release.ps1 -Version 2.0.1
 param([Parameter(Mandatory = $true)][string]$Version)
 $ErrorActionPreference = "Stop"
 
