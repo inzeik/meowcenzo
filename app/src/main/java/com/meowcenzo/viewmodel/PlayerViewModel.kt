@@ -234,8 +234,8 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         fun plays(t: Track) = stats[t.path]?.first ?: 0
         fun last(t: Track) = stats[t.path]?.second ?: 0L
         return when (name.uppercase()) {
-            "RECENTLY ADDED" -> allTracks.sortedByDescending { File(it.path).lastModified() }.take(50)
-            "MOST PLAYED" -> allTracks.filter { plays(it) > 0 }.sortedByDescending { plays(it) }.take(50)
+            "RECENTLY ADDED" -> allTracks.sortedByDescending { File(it.path).lastModified() }
+            "MOST PLAYED" -> allTracks.filter { plays(it) > 0 }.sortedByDescending { plays(it) }
             "NOT PLAYED IN 30 DAYS" -> allTracks.filter { last(it) in 1 until monthAgo }.sortedBy { last(it) }
             else -> allTracks.filter { plays(it) == 0 }
         }

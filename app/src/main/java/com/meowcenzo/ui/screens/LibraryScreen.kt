@@ -462,7 +462,7 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
-                                if (tab == 0 && viewModel.sortLabel == "TITLE A-Z" && list.size > 30) {
+                                if (tab == 0 && viewModel.sortLabel == "TITLE A-Z" && list.isNotEmpty()) {
                                     com.meowcenzo.ui.components.AlphaScroller(list, listState, Modifier.fillMaxSize())
                                 }
                             }
