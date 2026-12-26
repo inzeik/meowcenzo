@@ -410,6 +410,13 @@ fun PlayerRoot(
             com.meowcenzo.ui.screens.EqualizerScreen(viewModel)
         }
         AnimatedVisibility(
+            visible = viewModel.showOutputInfo,
+            enter = slideInVertically(spring(dampingRatio = 0.85f, stiffness = Spring.StiffnessMediumLow)) { it / 3 } + fadeIn(),
+            exit = slideOutVertically(tween(220)) { it / 3 } + fadeOut(tween(180))
+        ) {
+            com.meowcenzo.ui.screens.OutputInfoScreen(viewModel)
+        }
+        AnimatedVisibility(
             visible = viewModel.showDebugLog,
             enter = fadeIn(),
             exit = fadeOut()

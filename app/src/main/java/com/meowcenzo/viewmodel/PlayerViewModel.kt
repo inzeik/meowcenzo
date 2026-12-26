@@ -56,6 +56,7 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showSearch by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
     var showBrowse by mutableStateOf(false)
+    var showOutputInfo by mutableStateOf(false)
 
     
     var fadeSec by mutableIntStateOf(prefs.text("fade_sec", "0").toIntOrNull() ?: 0)
@@ -164,13 +165,6 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
         undoMessage = null
     }
     var showDebugLog by mutableStateOf(false)
-    var routeGuard by mutableStateOf(prefs.flag("route_guard", true))
-        private set
-
-    fun toggleRouteGuard() {
-        routeGuard = !routeGuard
-        prefs.put("route_guard", routeGuard)
-    }
 
     
     var excludedFolders by mutableStateOf(prefs.excludedFolders)

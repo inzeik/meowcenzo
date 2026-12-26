@@ -21,7 +21,8 @@ class AudioRouteGuard(private val context: Context) {
     private val prefs = Preferences(context)
     private val handler = Handler(Looper.getMainLooper())
 
-    private val enabled get() = prefs.flag("route_guard", true)
+    
+    private val enabled = true
 
     
     private var pausedByRoute = false

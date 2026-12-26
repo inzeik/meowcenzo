@@ -27,6 +27,7 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     var sleep by remember { mutableStateOf(false) }
     var terms by remember { mutableStateOf(false) }
+    val backupActions = com.meowcenzo.ui.components.rememberBackupActions(viewModel)
     var folders by remember { mutableStateOf(false) }
     val version = remember {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
@@ -45,10 +46,6 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
             ) { sleep = true }
             Setting(Icons.Outlined.Shuffle, "Shuffle", onOff(viewModel.shuffle)) { viewModel.toggleShuffle() }
             Setting(
-                Icons.Outlined.Headphones, "Pause on disconnect",
-                if (viewModel.routeGuard) "On · resumes when headphones return" else "Off"
-            ) { viewModel.toggleRouteGuard() }
-            Setting(
                 Icons.Outlined.Waves, "Fade between songs",
                 if (viewModel.fadeSec == 0) "Off" else "${viewModel.fadeSec} sec out, then in"
             ) { viewModel.cycleFade() }
@@ -61,7 +58,11 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
                 }
             ) { viewModel.cycleGainMode() }
             Setting(Icons.Outlined.GraphicEq, "Equaliser", "10 bands · ${onOff(viewModel.eqEnabled)}") { viewModel.showEqualizer = true }
-            Setting(Icons.Outlined.QueueMusic, "Gapless playback", "Always on for tracks with the same sample rate") {}
+            Setting(Icons.Outlined.Speaker, "Audio output", "Device and sample rate") { viewModel.showOutputInfo = true }
+
+            Header("Data")
+            Setting(Icons.Outlined.Backup, "Back up", "Playlists, likes and settings to a file") { backupActions.backup() }
+            Setting(Icons.Outlined.Restore, "Restore", "From a backup file") { backupActions.restore() }
 
             Header("Appearance")
             Setting(Icons.Outlined.Palette, "Album art colours", onOff(viewModel.dynamicColor)) { viewModel.toggleDynamicColor() }
