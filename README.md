@@ -35,8 +35,8 @@ Get the latest APK from [GitHub Releases](https://github.com/inzeik/meowcenzo/re
 
 <table align="center">
   <tr>
+    <td align="center"><a href="./screenshots/Realtime_Library_Screen.jpg"><img src="./screenshots/Realtime_Library_Screen.jpg" width="260" alt="Realtime running app" /></a><br /><sub>Live on device</sub></td>
     <td align="center"><a href="./screenshots/Now_Playing_Screen.jpg"><img src="./screenshots/Now_Playing_Screen.jpg" width="260" alt="Now playing" /></a><br /><sub>Now playing</sub></td>
-    <td align="center"><a href="./screenshots/Now_Playing_Lyrics.jpg"><img src="./screenshots/Now_Playing_Lyrics.jpg" width="260" alt="Synced lyrics" /></a><br /><sub>Synced lyrics</sub></td>
   </tr>
   <tr>
     <td align="center"><a href="./screenshots/Library_Screen.jpg"><img src="./screenshots/Library_Screen.jpg" width="260" alt="Library" /></a><br /><sub>Library</sub></td>
