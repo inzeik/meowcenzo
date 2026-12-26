@@ -31,30 +31,26 @@ Meowcenzo plays music stored on your Android device. Browse your library, create
 
 ## Features
 
-### Audio
-
+### Audio & Engine
 - Plays FLAC, ALAC, WAV, AIFF, MP3, AAC/M4A, OGG Vorbis, and Opus.
-- Provides gapless playback between tracks with matching sample rates.
-- Includes a 10-band equalizer with presets.
-- Displays ALAC bit depth and sample rate.
-- Uses Android's low-latency audio output.
+- Rust Symphonia decoding core with gapless playback and low-latency AAudio output.
+- 10-band native equalizer with custom presets.
+- **Volume Levelling:** Automatic ReplayGain track & album gain normalisation.
+- **Audio Output Info:** Inspect file format, Android mixer sample rate, resampling behavior, and connected output devices.
 
-### Music library
+### Music Library & Navigation
+- Browse songs, albums, artists, and folders with instant search and sorting.
+- **A–Z Fast Scroller:** Drag along the letter strip to jump through song lists instantly.
+- **Multi-Select & Batch Actions:** Select multiple tracks to add to queue, play next, or manage in playlists.
+- Custom playlists with **M3U / M3U8 import & export**.
+- Favourites, recently played, and smart lists (`RECENTLY ADDED`, `MOST PLAYED`, `NOT PLAYED IN 30 DAYS`, `NEVER PLAYED`).
 
-- Browse songs, albums, artists, and folders.
-- Search and sort your collection.
-- Filter for lossless audio.
-- Create playlists, mark favourites, and revisit recently played tracks.
-- Reorder the playback queue and play tracks next.
-- Restore the last track, playback position, and queue after reopening the app.
-
-### Listening experience
-
-- Display embedded lyrics and `.lrc` or `.txt` lyric files.
-- Highlight synced lyrics as a track plays; tap a line to seek.
-- Use notification and lock-screen playback controls.
-- Customize the album-art-aware dark theme and mini player.
-- Set a sleep timer, edit track metadata, or open audio files from another app.
+### Listening Experience & Extras
+- Embedded lyrics (`.lrc` / `.txt`) with real-time sync and tap-to-seek.
+- **Home Screen Player Widget:** Interactive widget with cover art, track info, playback controls, and an "UP NEXT" queue list.
+- **Undo Bar:** 5-second undo support for item removals and playlist deletions.
+- **Backup & Restore:** Securely back up playlists, likes, play counts, and settings to a JSON file.
+- **Debug Log Viewer:** In-app diagnostic logging and crash reporting screen.
 
 ## Screenshots
 
@@ -83,26 +79,27 @@ Get the latest release from [GitHub Releases](https://github.com/inzeik/meowcenz
 
 | APK | Recommended for |
 | --- | --- |
-| `meowcenzo-<version>-arm64-v8a.apk` | Most modern Android phones |
-| `meowcenzo-<version>-x86_64.apk` | Android emulators and some Chromebooks |
-| `meowcenzo-<version>-universal.apk` | Devices with an unknown architecture; larger download |
+| `meowcenzo-2.0.1-arm64-v8a.apk` | Most modern Android phones |
+| `meowcenzo-2.0.1-x86_64.apk` | Android emulators and some Chromebooks |
+| `meowcenzo-2.0.1-universal.apk` | Devices with an unknown architecture; larger download |
 
 **Requirement:** Android 8.0 (API 26) or later. When installing an APK, allow your browser or file manager to install unknown apps. Releases include `SHA256SUMS.txt` for checksum verification.
 
 ## Project structure
 
-Meowcenzo is a native Android app built with Kotlin and Jetpack Compose. A Rust audio library connects to the Android app through JNI.
+Meowcenzo is a native Android app built with Kotlin and Jetpack Compose, connected via JNI to a high-performance Rust audio engine.
 
 | Path | Purpose |
 | --- | --- |
-| `app/src/main/java/com/meowcenzo/` | Android app entry point, native-player bridge, and playback service |
-| `app/src/main/java/com/meowcenzo/data/` | Track data, library scanning, preferences, lyrics, and logging |
-| `app/src/main/java/com/meowcenzo/ui/` | Compose screens, components, and theme |
-| `app/src/main/java/com/meowcenzo/viewmodel/` | Player state and UI coordination |
-| `app/src/main/jniLibs/` | Native audio libraries for Android device architectures |
-| `rust-core/` | Rust audio core and decoding dependencies |
-| `screenshots/` | Images used in this README |
-| `.github/workflows/android.yml` | Android and Rust build workflow |
+| `app/src/main/java/com/meowcenzo/` | Android app entry point, `PlaybackService`, `PlayerWidgetProvider`, and JNI bridge (`NativePlayer`) |
+| `app/src/main/java/com/meowcenzo/data/` | Track scanning, ALAC parser, lyrics extractor, preferences, and app logging |
+| `app/src/main/java/com/meowcenzo/ui/components/` | Reusable Compose components, AlphaScroller, SelectionBar, UndoBar, and M3U/Backup data tools |
+| `app/src/main/java/com/meowcenzo/ui/screens/` | Compose screens (Library, Now Playing, Browse, Equalizer, OutputInfo, DebugLog, Settings, etc.) |
+| `app/src/main/java/com/meowcenzo/viewmodel/` | `PlayerViewModel` state management and business logic |
+| `app/src/main/jniLibs/` | Compiled native Rust audio libraries (`libmusic_core.so` for arm64-v8a, x86_64) |
+| `rust-core/` | Rust audio core, Symphonia decoders, equalizer DSP, and ReplayGain leveller (`levelling.rs`) |
+| `screenshots/` | App screenshots used in this README |
+| `.github/workflows/android.yml` | CI build workflow |
 
 ## Build from source
 
@@ -124,7 +121,7 @@ export ANDROID_NDK_HOME="$ANDROID_SDK_ROOT/ndk/30.0.16248370"
 
 cd rust-core
 cargo ndk --platform 26 \
-  -t arm64-v8a -t armeabi-v7a -t x86_64 \
+  -t arm64-v8a -t x86_64 \
   -o ../app/src/main/jniLibs build --release
 cd ..
 
