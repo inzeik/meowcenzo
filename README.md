@@ -4,7 +4,7 @@
 
 ### An offline music player for Android
 
-Lossless audio, synced lyrics, and a clean music library — entirely offline.
+Lossless audio, synced lyrics, and a clean music library. Entirely offline.
 
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=flat-square&logo=android&logoColor=white)](https://developer.android.com/about/versions/oreo)
 [![Kotlin](https://img.shields.io/badge/Kotlin-Jetpack_Compose-7F52FF?style=flat-square&logo=kotlin&logoColor=white)](https://kotlinlang.org)
