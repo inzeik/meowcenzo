@@ -98,6 +98,11 @@ import com.meowcenzo.viewmodel.PlayerViewModel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.meowcenzo.ui.theme.BgBottom
+import com.meowcenzo.ui.theme.SurfaceHighlight
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.platform.LocalConfiguration
 
 private fun cleanUpper(raw: String?, fallback: String): String {
     if (raw.isNullOrBlank()) return fallback
@@ -144,7 +149,7 @@ fun NowPlayingScreen(
     }
 
     val likeTint by animateColorAsState(
-        targetValue = if (isLiked) Accent else Color(0xFFF1F1F1),
+        targetValue = if (isLiked) Accent else TextPrimary,
         animationSpec = tween(240),
         label = "likeTint"
     )
@@ -152,19 +157,14 @@ fun NowPlayingScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B090A))
+            .background(BgBottom)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-        ) {
-            
+        // Landscape: cover on the left, controls on the right. Portrait: one column, capped on tablets.
+        val config = LocalConfiguration.current
+        val landscape = config.screenWidthDp > config.screenHeightDp
+        val art: @Composable (Modifier) -> Unit = { artModifier ->
             Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .statusBarsPadding()
-                    .aspectRatio(1f)
+                modifier = artModifier
             ) {
                 AlbumArt(
                     path = track?.path,
@@ -183,7 +183,7 @@ fun NowPlayingScreen(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color(0xCC0C0C10))
+                                listOf(Color.Transparent, BgBottom.copy(alpha = 0.8f))
                             )
                         )
                 )
@@ -211,12 +211,11 @@ fun NowPlayingScreen(
                         .padding(12.dp)
                 )
             }
-
-            
+        }
+        val sheet: @Composable (Modifier) -> Unit = { sheetModifier ->
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF100D0E))
+                modifier = sheetModifier
+                    .background(SurfaceCard)
                     .navigationBarsPadding()
                     .padding(horizontal = 18.dp, vertical = 14.dp)
             ) {
@@ -245,7 +244,7 @@ fun NowPlayingScreen(
 
                 Text(
                     text = displayTitle,
-                    color = Color.White,
+                    color = TextPrimary,
                     fontSize = 19.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = FontWeight.Bold,
@@ -278,7 +277,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                
+                // ---------- UNIFORM ACTION ROW ----------
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -300,14 +299,14 @@ fun NowPlayingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.QueueMusic,
                                 contentDescription = "PLAYLIST",
-                                tint = Color(0xFFF1F1F1),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
 
                         Surface(
                             shape = RoundedCornerShape(0.dp),
-                            color = Color.White,
+                            color = TextPrimary,
                             modifier = Modifier.clickable {
                                 viewModel.closeNowPlaying()
                                 viewModel.selectedTab = 1
@@ -315,7 +314,7 @@ fun NowPlayingScreen(
                         ) {
                             Text(
                                 text = "LISTS·${viewModel.playlists.size}",
-                                color = Color.Black,
+                                color = BgBottom,
                                 fontSize = 9.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
@@ -348,7 +347,7 @@ fun NowPlayingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.ThumbDown,
                                 contentDescription = "DISLIKE",
-                                tint = Color(0xFFF1F1F1),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -359,7 +358,7 @@ fun NowPlayingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Share,
                                 contentDescription = "SHARE",
-                                tint = Color(0xFFF1F1F1),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -370,7 +369,7 @@ fun NowPlayingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.PlaylistAdd,
                                 contentDescription = "ADD TO PLAYLIST",
-                                tint = Color(0xFFF1F1F1),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -381,7 +380,7 @@ fun NowPlayingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.Bedtime,
                                 contentDescription = "SLEEP TIMER",
-                                tint = if (viewModel.isSleepTimerActive) Accent else Color(0xFFF1F1F1),
+                                tint = if (viewModel.isSleepTimerActive) Accent else TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -392,7 +391,7 @@ fun NowPlayingScreen(
                             Icon(
                                 imageVector = Icons.Outlined.MoreHoriz,
                                 contentDescription = "EDIT METADATA",
-                                tint = Color(0xFFF1F1F1),
+                                tint = TextPrimary,
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -401,7 +400,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                
+                // ---------- SHARP SLIDER + CENTER RED DOT TRIGGER ----------
                 SleekSeekBar(
                     positionMs = displayPosMs,
                     durationMs = duration,
@@ -461,7 +460,7 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(14.dp))
 
-                
+                // ---------- ALWAYS-VISIBLE LYRICS SECTION ----------
                 LyricsSection(
                     parsed = parsedLyrics,
                     positionMs = displayPosMs,
@@ -473,14 +472,14 @@ fun NowPlayingScreen(
 
                 Spacer(Modifier.height(10.dp))
 
-                
+                // ---------- SHARP SQUARE QUEUE / UP NEXT CARD ----------
                 Surface(
                     shape = RoundedCornerShape(0.dp),
                     color = SurfaceCard,
                     tonalElevation = 0.dp,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.dp, Color(0xFF2A2224))
+                        .border(1.dp, SurfaceHighlight)
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Row(
@@ -531,14 +530,14 @@ fun NowPlayingScreen(
                     if (msg != null) {
                         Surface(
                             shape = RoundedCornerShape(0.dp),
-                            color = Color.White,
+                            color = TextPrimary,
                             modifier = Modifier
                                 .padding(top = 12.dp)
                                 .align(Alignment.CenterHorizontally)
                         ) {
                             Text(
                                 text = msg,
-                                color = Color.Black,
+                                color = BgBottom,
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace,
                                 fontWeight = FontWeight.Bold,
@@ -552,8 +551,25 @@ fun NowPlayingScreen(
                 Spacer(Modifier.height(14.dp))
             }
         }
+        if (landscape) {
+            Row(Modifier.fillMaxSize()) {
+                art(Modifier.statusBarsPadding().fillMaxHeight().aspectRatio(1f))
+                Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                    sheet(Modifier.fillMaxWidth())
+                }
+            }
+        } else {
+            Column(
+                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                art(Modifier.widthIn(max = 560.dp).fillMaxWidth().statusBarsPadding().aspectRatio(1f))
+                sheet(Modifier.widthIn(max = 560.dp).fillMaxWidth())
+            }
+        }
 
-        
+
+        // ---------- CENTER RED DOT WHEN SEEKING ----------
         AnimatedVisibility(
             visible = showSeekRedDot,
             enter = fadeIn(tween(140)) + scaleIn(initialScale = 0.6f),
@@ -566,7 +582,7 @@ fun NowPlayingScreen(
             )
         }
 
-        
+        // ---------- FULL-SCREEN LYRICS OVERLAY ----------
         AnimatedVisibility(
             visible = showFullLyrics && parsedLyrics != null,
             enter = fadeIn(tween(200)) + slideInVertically { it / 4 },
@@ -606,10 +622,10 @@ private fun LyricsSection(
 ) {
     Surface(
         shape = RoundedCornerShape(0.dp),
-        color = Color(0xFF101016),
+        color = SurfaceCard,
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, Color(0xFF20202A))
+            .border(1.dp, SurfaceHighlight)
             .clickable(enabled = parsed != null) { onOpenFull() }
     ) {
         Column(modifier = Modifier.padding(12.dp)) {
@@ -639,7 +655,7 @@ private fun LyricsSection(
                     ) {
                         Text(
                             text = "LOAD .LRC / .TXT",
-                            color = Color.White,
+                            color = TextPrimary,
                             fontSize = 9.sp,
                             fontFamily = FontFamily.Monospace,
                             fontWeight = FontWeight.Bold,
@@ -676,7 +692,7 @@ private fun LyricsSection(
                 if (current != null) {
                     Text(
                         text = current.text,
-                        color = Color.White,
+                        color = TextPrimary,
                         fontSize = 12.sp,
                         fontFamily = FontFamily.Monospace,
                         fontWeight = FontWeight.Bold,
@@ -740,7 +756,7 @@ private fun FullLyricsOverlay(
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF0B090A))
+            .background(BgBottom)
             .statusBarsPadding()
             .navigationBarsPadding()
     ) {
@@ -771,12 +787,12 @@ private fun FullLyricsOverlay(
             }
             Text(
                 text = "CLOSE",
-                color = Color.White,
+                color = TextPrimary,
                 fontSize = 10.sp,
                 fontFamily = FontFamily.Monospace,
                 fontWeight = FontWeight.Bold,
                 modifier = Modifier
-                    .border(1.dp, Color(0xFF362C2E))
+                    .border(1.dp, SurfaceHighlight)
                     .clickable(onClick = onClose)
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             )
@@ -793,7 +809,7 @@ private fun FullLyricsOverlay(
                 val active = parsed.isSynced && idx == currentIdx
                 Text(
                     text = line.text,
-                    color = if (active) Color.White else TextSecondary,
+                    color = if (active) TextPrimary else TextSecondary,
                     fontSize = if (active) 16.sp else 13.sp,
                     fontFamily = FontFamily.Monospace,
                     fontWeight = if (active) FontWeight.Bold else FontWeight.Normal,
@@ -989,7 +1005,7 @@ internal fun SleekSeekBar(
         val usableW = (w - padding * 2f).coerceAtLeast(1f)
 
         drawRect(
-            color = Color(0xFF282832),
+            color = SurfaceHighlight,
             topLeft = Offset(padding, cy - trackHeight / 2f),
             size = Size(usableW, trackHeight)
         )
@@ -1014,7 +1030,7 @@ internal fun SleekSeekBar(
 
         val thumbSize = 10.dp.toPx() * thumbScale
         drawRect(
-            color = Color.White,
+            color = TextPrimary,
             topLeft = Offset(thumbX - thumbSize / 2f, cy - thumbSize / 2f),
             size = Size(thumbSize, thumbSize)
         )

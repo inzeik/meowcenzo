@@ -24,6 +24,7 @@ import java.io.File
 
 private val tabs = listOf("ALBUMS", "ARTISTS", "FOLDERS")
 
+/** Albums, artists and folders, each opening into its songs. */
 @Composable
 fun BrowseScreen(viewModel: PlayerViewModel) {
     var tab by rememberSaveable { mutableIntStateOf(viewModel.browseTab) }
@@ -100,7 +101,7 @@ private fun Chip(text: String, selected: Boolean, onClick: () -> Unit) {
             .padding(horizontal = 12.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(text, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(text, color = if (selected) OnAccent else TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 }
 

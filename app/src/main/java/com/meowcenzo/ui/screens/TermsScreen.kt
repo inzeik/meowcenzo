@@ -27,6 +27,7 @@ import com.meowcenzo.data.Legal
 import com.meowcenzo.ui.components.MeowLogo
 import com.meowcenzo.ui.theme.*
 
+/** First-launch screen: the user must accept the terms and licence to continue. */
 @Composable
 fun TermsScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
     BackHandler { onDecline() }
@@ -73,8 +74,8 @@ fun TermsScreen(onAccept: () -> Unit, onDecline: () -> Unit) {
             onClick = onAccept,
             modifier = Modifier.fillMaxWidth().height(56.dp),
             shape = RectangleShape,
-            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = TextPrimary)
-        ) { TermsMono("Agree and continue", 14, TextPrimary, bold = true) }
+            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent)
+        ) { TermsMono("Agree and continue", 14, OnAccent, bold = true) }
         TextButton(onDecline, Modifier.align(Alignment.CenterHorizontally)) {
             TermsMono("Decline and exit", 11, TextSecondary)
         }

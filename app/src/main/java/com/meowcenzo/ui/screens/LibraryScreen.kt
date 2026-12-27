@@ -94,6 +94,8 @@ import com.meowcenzo.ui.theme.TextSecondary
 import com.meowcenzo.ui.theme.BgBottom
 import com.meowcenzo.viewmodel.PlayerViewModel
 import java.util.Locale
+import com.meowcenzo.ui.theme.OnAccent
+import androidx.compose.ui.platform.LocalConfiguration
 
 @Composable
 fun LibraryScreen(
@@ -109,18 +111,19 @@ fun LibraryScreen(
 
     var editingTrack by remember { mutableStateOf<Track?>(null) }
     var menuTrack by remember { mutableStateOf<Track?>(null) }
+    val columns = (LocalConfiguration.current.screenWidthDp / 170).coerceIn(2, 6)
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF0B090A))
+            .background(BgBottom)
     ) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(horizontal = 14.dp)
         ) {
-            
+            // Top bar
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -167,7 +170,7 @@ fun LibraryScreen(
                 }
             }
 
-            
+            // Stats strip
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -186,7 +189,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            
+            // Recently Played Rail
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
@@ -228,7 +231,7 @@ fun LibraryScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(SurfaceCard)
-                            .border(1.dp, Color(0xFF2A2224))
+                            .border(1.dp, SurfaceHighlight)
                             .padding(horizontal = 12.dp, vertical = 12.dp)
                     ) {
                         Text(
@@ -253,7 +256,7 @@ fun LibraryScreen(
                                 onClick = {
                                     val idx = recent.indexOfFirst { it.path == item.path }
                                     if (idx >= 0) {
-                                        
+                                        // Plays and slides up MiniPlayer with sliding bar
                                         viewModel.playTrackAt(idx, recent)
                                     }
                                 }
@@ -265,12 +268,12 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(10.dp))
 
-            
+            // Tabs
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(SurfaceCard)
-                    .border(1.dp, Color(0xFF2A2224))
+                    .border(1.dp, SurfaceHighlight)
                     .padding(2.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
             ) {
@@ -299,7 +302,7 @@ fun LibraryScreen(
 
             Spacer(Modifier.height(8.dp))
 
-            
+            // Sort & View + Lossless filter controls
             if (viewModel.selectedTab == 0) {
                 Column {
                     AnimatedVisibility(visible = viewModel.showSearch) {
@@ -321,7 +324,7 @@ fun LibraryScreen(
                             shape = RoundedCornerShape(0.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = Accent,
-                                unfocusedBorderColor = Color(0xFF2E2426),
+                                unfocusedBorderColor = SurfaceHighlight,
                                 focusedTextColor = TextPrimary,
                                 unfocusedTextColor = TextPrimary,
                                 cursorColor = Accent,
@@ -343,7 +346,7 @@ fun LibraryScreen(
                 }
             }
 
-            
+            // Main content
             AnimatedContent(
                 targetState = viewModel.selectedTab,
                 transitionSpec = {
@@ -396,7 +399,7 @@ fun LibraryScreen(
                                 verticalArrangement = Arrangement.spacedBy(8.dp),
                                 contentPadding = PaddingValues(top = 2.dp, bottom = if (viewModel.currentTrack != null) 118.dp else 20.dp)
                             ) {
-                                items(list.chunked(2)) { rowItems ->
+                                items(list.chunked(columns)) { rowItems ->
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -421,7 +424,7 @@ fun LibraryScreen(
                                                 }
                                             )
                                         }
-                                        if (rowItems.size == 1) {
+                                        repeat(columns - rowItems.size) {
                                             Spacer(Modifier.weight(1f))
                                         }
                                     }
@@ -462,7 +465,7 @@ fun LibraryScreen(
                                         }
                                     }
                                 }
-                                if (tab == 0 && viewModel.sortLabel == "TITLE A-Z" && list.isNotEmpty()) {
+                                if (tab == 0 && viewModel.sortLabel == "TITLE A-Z" && list.size > 30) {
                                     com.meowcenzo.ui.components.AlphaScroller(list, listState, Modifier.fillMaxSize())
                                 }
                             }
@@ -521,7 +524,7 @@ private fun GridTrackCard(
                 scaleY = scale
             }
             .background(if (isCurrent) SurfaceHighlight else SurfaceCard)
-            .border(1.dp, if (isCurrent) Accent else Color(0xFF1E1E26))
+            .border(1.dp, if (isCurrent) Accent else SurfaceHighlight)
             .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
@@ -639,7 +642,7 @@ private fun RecentCard(
             .background(cardBg)
             .border(
                 1.dp,
-                if (isCurrent) Accent else Color(0xFF22222A)
+                if (isCurrent) Accent else SurfaceHighlight
             )
             .clickable(
                 interactionSource = interactionSource,
@@ -714,7 +717,7 @@ private fun ToolButton(
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
-    val color = TextPrimary
+    val color = if (selected) OnAccent else TextPrimary
     Column(
         modifier
             .background(if (selected) Accent else SurfaceElevated)
@@ -780,7 +783,7 @@ private fun EmptyStateSquare(
                 shape = RoundedCornerShape(0.dp),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = Accent,
-                    contentColor = com.meowcenzo.ui.theme.TextPrimary
+                    contentColor = com.meowcenzo.ui.theme.OnAccent
                 )
             ) {
                 Text(

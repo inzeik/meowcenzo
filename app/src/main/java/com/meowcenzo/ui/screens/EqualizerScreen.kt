@@ -52,7 +52,7 @@ fun EqualizerScreen(viewModel: PlayerViewModel) {
                 val selected = gains.map { it.roundToInt() } == values
                 Text(
                     name,
-                    color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp,
+                    color = if (selected) OnAccent else TextPrimary, fontWeight = FontWeight.Bold, fontSize = 12.sp,
                     modifier = Modifier.padding(4.dp)
                         .background(if (selected) Accent else SurfaceElevated)
                         .border(1.dp, SurfaceHighlight)
