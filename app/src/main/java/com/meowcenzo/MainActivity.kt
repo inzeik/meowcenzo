@@ -103,6 +103,14 @@ class MainActivity : ComponentActivity() {
 
         handleExternalIntent(intent)
 
+        com.meowcenzo.ui.theme.applyTheme(
+            runCatching {
+                com.meowcenzo.ui.theme.ThemeMode.valueOf(
+                    com.meowcenzo.data.Preferences(this).text("theme_mode", "DARK")
+                )
+            }.getOrDefault(com.meowcenzo.ui.theme.ThemeMode.DARK)
+        )
+
         setContent {
             MeowcenzoTheme {
                 var stage by remember { mutableStateOf(AppStage.SPLASH) }
