@@ -56,6 +56,25 @@ class PlayerViewModel(application: Application) : AndroidViewModel(application) 
     var showSearch by mutableStateOf(false)
     var showSettings by mutableStateOf(false)
     var showBrowse by mutableStateOf(false)
+
+    // Theme
+    var themeMode by mutableStateOf(
+        runCatching { com.meowcenzo.ui.theme.ThemeMode.valueOf(prefs.text("theme_mode", "DARK")) }
+            .getOrDefault(com.meowcenzo.ui.theme.ThemeMode.DARK)
+    )
+        private set
+
+    init {
+        com.meowcenzo.ui.theme.applyTheme(themeMode)
+    }
+
+    fun cycleTheme() {
+        val modes = com.meowcenzo.ui.theme.ThemeMode.values()
+        themeMode = modes[(themeMode.ordinal + 1) % modes.size]
+        prefs.put("theme_mode", themeMode.name)
+        com.meowcenzo.ui.theme.applyTheme(themeMode)
+    }
+
     var showOutputInfo by mutableStateOf(false)
 
     

@@ -61,6 +61,7 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
             Setting(Icons.Outlined.Restore, "Restore", "From a backup file") { backupActions.restore() }
 
             Header("Appearance")
+            Setting(Icons.Outlined.DarkMode, "Theme", viewModel.themeMode.name) { viewModel.cycleTheme() }
             Setting(Icons.Outlined.Palette, "Album art colours", onOff(viewModel.dynamicColor)) { viewModel.toggleDynamicColor() }
             Setting(Icons.Outlined.ViewAgenda, "Mini player style", viewModel.miniStyle) { viewModel.cycleMiniStyle() }
             Setting(Icons.Outlined.Image, "Mini player artwork", onOff(viewModel.miniArtwork)) { viewModel.toggleMiniArtwork() }
