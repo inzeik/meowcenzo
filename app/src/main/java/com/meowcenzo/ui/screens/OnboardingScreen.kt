@@ -112,6 +112,7 @@ fun OnboardingScreen(
                     else -> onComplete()
                 }
             },
+            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = OnAccent),
             modifier = Modifier.fillMaxWidth().height(54.dp),
             shape = RectangleShape
         ) {
@@ -121,7 +122,7 @@ fun OnboardingScreen(
                     needsNotification -> "Allow notifications"
                     step == 3 -> "Start listening"
                     else -> "Next"
-                }, 14, TextPrimary
+                }, 14, OnAccent
             )
         }
         Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
@@ -191,7 +192,7 @@ private fun Emblem(icon: ImageVector, done: Boolean) {
             ) { ok ->
                 Icon(
                     if (ok && icon != Icons.Outlined.Headphones) Icons.Outlined.Check else icon,
-                    null, tint = TextPrimary, modifier = Modifier.size(52.dp)
+                    null, tint = OnAccent, modifier = Modifier.size(52.dp)
                 )
             }
         }
