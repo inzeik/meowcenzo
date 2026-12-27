@@ -29,6 +29,7 @@ import androidx.compose.ui.unit.sp
 import com.meowcenzo.ui.theme.*
 import com.meowcenzo.viewmodel.PlayerViewModel
 
+/** Shows what is playing and which output it is going to, so the sample rate story is clear. */
 @Composable
 fun OutputInfoScreen(viewModel: PlayerViewModel) {
     BackHandler { viewModel.showOutputInfo = false }
@@ -58,7 +59,7 @@ fun OutputInfoScreen(viewModel: PlayerViewModel) {
     Column(
         Modifier.fillMaxSize().background(BgBottom)
             .pointerInput(Unit) { detectTapGestures { } }
-            .statusBarsPadding().navigationBarsPadding()
+            .statusBarsPadding()
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ viewModel.showOutputInfo = false }) { Icon(Icons.Outlined.ArrowBack, "Back", tint = TextPrimary) }
@@ -69,7 +70,7 @@ fun OutputInfoScreen(viewModel: PlayerViewModel) {
             )
         }
 
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(bottom = 24.dp).navigationBarsPadding()) {
             Section("Now playing file")
             if (track == null) {
                 Value("Nothing playing", "Start a song to see its format here.")

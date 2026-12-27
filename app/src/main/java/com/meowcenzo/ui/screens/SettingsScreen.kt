@@ -33,12 +33,12 @@ fun SettingsScreen(viewModel: PlayerViewModel, modifier: Modifier = Modifier) {
         context.packageManager.getPackageInfo(context.packageName, 0).versionName ?: ""
     }
 
-    Column(modifier.fillMaxSize().background(BgBottom).statusBarsPadding().navigationBarsPadding()) {
+    Column(modifier.fillMaxSize().background(BgBottom).statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(8.dp)) {
             IconButton({ viewModel.showSettings = false }) { Icon(Icons.Outlined.ArrowBack, "Back", tint = TextPrimary) }
             Text("SETTINGS", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
         }
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) {
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(bottom = 24.dp).navigationBarsPadding()) {
             Header("Playback")
             Setting(
                 Icons.Outlined.Bedtime, "Sleep timer",

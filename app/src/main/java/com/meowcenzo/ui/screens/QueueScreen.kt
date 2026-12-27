@@ -40,7 +40,7 @@ fun QueueScreen(viewModel: PlayerViewModel) {
     Column(
         Modifier.fillMaxSize().background(BgBottom)
             .pointerInput(Unit) { detectTapGestures { } }
-            .statusBarsPadding().navigationBarsPadding()
+            .statusBarsPadding()
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ viewModel.showQueue = false }) { Icon(Icons.Outlined.KeyboardArrowDown, "Close", tint = TextPrimary) }
@@ -56,6 +56,8 @@ fun QueueScreen(viewModel: PlayerViewModel) {
             itemsIndexed(queue, key = { _, t -> t.path }) { i, track ->
                 QueueRow(viewModel, track, i, Modifier.animateItem())
             }
+            // Lets the last song scroll clear of the navigation bar.
+            item { Spacer(Modifier.navigationBarsPadding().height(16.dp)) }
         }
     }
 }
@@ -69,7 +71,7 @@ private fun QueueRow(viewModel: PlayerViewModel, track: Track, index: Int, motio
     var swipeX by remember { mutableFloatStateOf(0f) }
     val current = viewModel.currentTrack?.path == track.path
 
-    
+    // The dragged row follows the finger; the others slide into place.
     Box((if (dragY == 0f) motion else Modifier).zIndex(if (dragY != 0f) 1f else 0f).graphicsLayer { translationY = dragY }) {
         Row(
             Modifier

@@ -40,7 +40,7 @@ fun EqualizerScreen(viewModel: PlayerViewModel) {
     Column(
         Modifier.fillMaxSize().background(BgBottom)
             .pointerInput(Unit) { detectTapGestures { } }
-            .statusBarsPadding().navigationBarsPadding()
+            .statusBarsPadding()
     ) {
         Row(Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton({ viewModel.showEqualizer = false }) { Icon(Icons.Outlined.ArrowBack, "Back", tint = TextPrimary) }
@@ -61,7 +61,7 @@ fun EqualizerScreen(viewModel: PlayerViewModel) {
                 )
             }
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp).navigationBarsPadding()) {
             bands.forEachIndexed { i, label ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(label, Modifier.width(40.dp), color = TextSecondary, fontSize = 12.sp)
