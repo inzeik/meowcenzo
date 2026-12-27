@@ -52,6 +52,7 @@ Get the latest APK from [GitHub Releases](https://github.com/inzeik/meowcenzo/re
 ## ✨ FEATURES
 
 - **HI-FI AUDIO CORE:** Rust Symphonia decoding supporting FLAC, ALAC, WAV, AIFF, MP3, AAC, OGG, and Opus with gapless playback, 10-band equalizer, and ReplayGain volume levelling.
+- **THEME & CUSTOMIZATION:** Switch seamlessly between **Dark**, **AMOLED**, and **Light** themes, with dynamic album art accent colors, custom mini-player styles, and instant theme persistence without screen flicker.
 - **ORGANIZED LIBRARY:** Fast A–Z scroller, lossless filter, multi-select batch actions, and smart lists (`RECENTLY ADDED`, `MOST PLAYED`, `NOT PLAYED IN 30 DAYS`, `NEVER PLAYED`).
 - **PLAYLISTS & M3U:** Custom playlist management with M3U/M3U8 import and export.
 - **SYNCED LYRICS:** Real-time synchronized lyrics highlighting with tap-to-seek.
