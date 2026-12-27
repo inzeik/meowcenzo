@@ -23,9 +23,10 @@ Get the latest APK from [GitHub Releases](https://github.com/inzeik/meowcenzo/re
 
 | APK | Recommended for |
 | :--- | :--- |
-| `meowcenzo-2.0.1-arm64-v8a.apk` | Most modern Android phones (**Choose this**) |
-| `meowcenzo-2.0.1-x86_64.apk` | Emulators and Chromebooks |
-| `meowcenzo-2.0.1-universal.apk` | All-architecture fallback |
+| `meowcenzo-2.0.2-arm64-v8a.apk` | Most modern 64-bit Android phones (**Choose this**) |
+| `meowcenzo-2.0.2-armeabi-v7a.apk` | Older 32-bit ARM Android devices |
+| `meowcenzo-2.0.2-x86_64.apk` | Emulators and Chromebooks |
+| `meowcenzo-2.0.2-universal.apk` | All-architecture fallback |
 
 *Requires **Android 8.0 (API 26)** or newer. Verify downloads with `SHA256SUMS.txt`.*
 
