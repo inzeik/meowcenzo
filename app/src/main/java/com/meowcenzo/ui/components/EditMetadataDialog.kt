@@ -91,7 +91,7 @@ fun EditMetadataDialog(
     Dialog(onDismissRequest = onDismiss) {
         Surface(
             shape = RoundedCornerShape(0.dp),
-            color = Color(0xFF101015),
+            color = SurfaceCard,
             modifier = Modifier
                 .fillMaxWidth()
                 .border(1.dp, Accent.copy(alpha = 0.7f))
@@ -109,7 +109,7 @@ fun EditMetadataDialog(
                     letterSpacing = 1.2.sp
                 )
 
-                
+                // Cover preview + replace controls
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -118,7 +118,7 @@ fun EditMetadataDialog(
                     Box(
                         modifier = Modifier
                             .size(96.dp)
-                            .border(1.dp, Color(0xFF2B2B38)),
+                            .border(1.dp, com.meowcenzo.ui.theme.SurfaceHighlight),
                         contentAlignment = Alignment.Center
                     ) {
                         AlbumArt(
@@ -139,7 +139,7 @@ fun EditMetadataDialog(
                             shape = RoundedCornerShape(0.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Accent,
-                                contentColor = com.meowcenzo.ui.theme.TextPrimary
+                                contentColor = com.meowcenzo.ui.theme.OnAccent
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -175,7 +175,7 @@ fun EditMetadataDialog(
                     }
                 }
 
-                
+                // Title
                 OutlinedTextField(
                     value = title,
                     onValueChange = { title = it },
@@ -184,7 +184,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF362C2E),
+                        unfocusedBorderColor = com.meowcenzo.ui.theme.SurfaceHighlight,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -192,7 +192,7 @@ fun EditMetadataDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                
+                // Artist
                 OutlinedTextField(
                     value = artist,
                     onValueChange = { artist = it },
@@ -201,7 +201,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF362C2E),
+                        unfocusedBorderColor = com.meowcenzo.ui.theme.SurfaceHighlight,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -209,7 +209,7 @@ fun EditMetadataDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
 
-                
+                // Album
                 OutlinedTextField(
                     value = album,
                     onValueChange = { album = it },
@@ -218,7 +218,7 @@ fun EditMetadataDialog(
                     shape = RoundedCornerShape(0.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = Accent,
-                        unfocusedBorderColor = Color(0xFF362C2E),
+                        unfocusedBorderColor = com.meowcenzo.ui.theme.SurfaceHighlight,
                         focusedTextColor = TextPrimary,
                         unfocusedTextColor = TextPrimary,
                         cursorColor = Accent
@@ -228,7 +228,7 @@ fun EditMetadataDialog(
 
                 Spacer(Modifier.height(4.dp))
 
-                
+                // Action row
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -273,7 +273,7 @@ fun EditMetadataDialog(
                             shape = RoundedCornerShape(0.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = Accent,
-                                contentColor = com.meowcenzo.ui.theme.TextPrimary
+                                contentColor = com.meowcenzo.ui.theme.OnAccent
                             )
                         ) {
                             Text(

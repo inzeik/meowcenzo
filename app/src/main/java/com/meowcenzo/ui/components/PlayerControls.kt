@@ -40,6 +40,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import com.meowcenzo.ui.theme.Accent
 import com.meowcenzo.ui.theme.TextMuted
+import com.meowcenzo.ui.theme.TextPrimary
 
 @Composable
 fun PlayerControls(
@@ -95,7 +96,7 @@ fun PlayerControls(
             Icon(
                 imageVector = Icons.Outlined.SkipPrevious,
                 contentDescription = "PREVIOUS",
-                tint = if (canSkip) Color.White else TextMuted,
+                tint = if (canSkip) TextPrimary else TextMuted,
                 modifier = Modifier.size(32.dp)
             )
         }
@@ -124,7 +125,7 @@ fun PlayerControls(
                     Icon(
                         imageVector = if (playing) Icons.Filled.Pause else Icons.Filled.PlayArrow,
                         contentDescription = "PLAY_PAUSE",
-                        tint = com.meowcenzo.ui.theme.TextPrimary,
+                        tint = com.meowcenzo.ui.theme.OnAccent,
                         modifier = Modifier.size(36.dp)
                     )
                 }
@@ -139,7 +140,7 @@ fun PlayerControls(
             Icon(
                 imageVector = Icons.Outlined.SkipNext,
                 contentDescription = "NEXT",
-                tint = if (canSkip) Color.White else TextMuted,
+                tint = if (canSkip) TextPrimary else TextMuted,
                 modifier = Modifier.size(32.dp)
             )
         }

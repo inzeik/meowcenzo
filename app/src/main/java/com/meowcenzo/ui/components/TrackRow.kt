@@ -48,9 +48,8 @@ import com.meowcenzo.ui.theme.TextSecondary
 import java.util.Locale
 
 fun formatMs(ms: Long): String {
-    val safe = if (ms in 1L..86_400_000L) ms else 0L
-    if (safe <= 0L) return "--:--"
-    val totalSeconds = safe / 1000
+    if (ms <= 0L) return "--:--"
+    val totalSeconds = ms / 1000
     val minutes = totalSeconds / 60
     val seconds = totalSeconds % 60
     return String.format(Locale.US, "%02d:%02d", minutes, seconds)
@@ -82,7 +81,7 @@ fun TrackRow(
     )
 
     val borderColor by animateColorAsState(
-        targetValue = if (isCurrent) Accent else Color(0xFF1E1E26),
+        targetValue = if (isCurrent) Accent else SurfaceHighlight,
         animationSpec = tween(220),
         label = "rowBorder"
     )
